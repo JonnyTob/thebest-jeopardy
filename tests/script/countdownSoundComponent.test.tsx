@@ -11,12 +11,31 @@ const base = { sound: '/media/sounds/countdown-beep.wav', id: null as string | n
   phase: null as CountdownPhase | null, remaining: null as number | null, connected: true, receivedAt: 1 };
 
 function makeAudio() {
-  return { src: '', currentTime: 0, playbackRate: 1, error: null, plays: 0, pauses: 0, loads: 0,
+  return { src: '', currentTime: 0, playbackRate: 1, loop: false, error: null, plays: 0, pauses: 0, loads: 0,
     play() { this.plays++; return Promise.resolve(); },
     pause() { this.pauses++; },
     load() { this.loads++; },
   };
 }
+
+test('intro music loops in the lobby and stops before the start countdown', async () => {
+  const audio = makeAudio();
+  const introMusic = '/media/sounds/sonican-flash-quiz-loop-236356.mp3';
+  const lobby = { ...base, sound: null, reviewCorrectSound: null, reviewWrongSound: null, introMusic, lobby: true };
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(CountdownSound, lobby), { createNodeMock: () => audio }); });
+  assert.equal(audio.src, introMusic);
+  assert.equal(audio.loop, true);
+  assert.equal(audio.plays, 1);
+  await act(async () => { view.update(createElement(CountdownSound, { ...lobby, receivedAt: 2 })); });
+  assert.equal(audio.plays, 1, 'lobby snapshots do not restart music');
+  const pauses = audio.pauses;
+  await act(async () => { view.update(createElement(CountdownSound, { ...lobby, lobby: false,
+    id: 'start', phase: 'STARTING', remaining: 4000 })); });
+  assert.ok(audio.pauses > pauses);
+  assert.equal(audio.loop, false);
+  await act(async () => { view.unmount(); });
+});
 
 test('enabled countdown sounds each visible digit once without cutting off the first beep', async () => {
   for (const phase of ['STARTING', 'NEXT_ROUND'] as const) {

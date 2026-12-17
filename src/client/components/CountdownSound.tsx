@@ -6,12 +6,13 @@ type SoundStatus = 'locked' | 'unlocking' | 'enabled' | 'error';
 
 export function CountdownSound({ sound, id, phase, remaining, connected, receivedAt,
   reviewCorrectSound, reviewWrongSound, reviewResultId = null, reviewRemainingMs = null, reviewCorrect = null,
-  reviewHoldMs = REVIEW_RESULT_MS, endMusic = null, endGameId = null, endGameElapsedMs = 0 }: {
+  reviewHoldMs = REVIEW_RESULT_MS, introMusic = null, lobby = false, endMusic = null, endGameId = null, endGameElapsedMs = 0 }: {
   sound: string | null; id: string | null; phase: CountdownPhase | null;
   remaining: number | null; connected: boolean; receivedAt: number;
   reviewCorrectSound: string | null; reviewWrongSound: string | null;
   reviewResultId?: string | null; reviewRemainingMs?: number | null; reviewCorrect?: boolean | null;
   reviewHoldMs?: number;
+  introMusic?: string | null; lobby?: boolean;
   endMusic?: string | null; endGameId?: string | null; endGameElapsedMs?: number;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -47,7 +48,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
     unlocking.current = false;
     setStatus('locked');
     setError('');
-  }, [sound, reviewCorrectSound, reviewWrongSound, endMusic]);
+  }, [sound, reviewCorrectSound, reviewWrongSound, introMusic, endMusic]);
 
   function selectSource(audio: HTMLAudioElement, path: string) {
     if (source.current !== path) {
@@ -55,6 +56,39 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       source.current = path;
     }
   }
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!lobby || !connected || !introMusic) {
+      if (audio.loop) {
+        operation.current++;
+        audio.pause();
+        audio.loop = false;
+      }
+      return;
+    }
+    const currentOperation = ++operation.current;
+    try {
+      selectSource(audio, introMusic);
+      audio.loop = true;
+      audio.playbackRate = 1;
+      audio.currentTime = 0;
+      void audio.play().then(() => {
+        if (operation.current !== currentOperation) return;
+        ready.current = true;
+        setStatus('enabled');
+        setError('');
+      }).catch(() => {
+        if (operation.current !== currentOperation) return;
+        setStatus('locked');
+        setError('Browser blocked welcome music. Enable TV sounds to play it.');
+      });
+    } catch {
+      setStatus('error');
+      setError('Welcome music could not play. Check the audio file and retry.');
+    }
+  }, [introMusic, lobby, connected]);
 
   useEffect(() => {
     // Let a short beep finish across digit changes and harmless clock resyncs.
@@ -166,7 +200,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
 
   function enable() {
     const audio = audioRef.current;
-    const previewSound = (endGameId && endMusic) || sound || reviewCorrectSound || reviewWrongSound || endMusic;
+    const previewSound = (lobby && introMusic) || (endGameId && endMusic) || sound || reviewCorrectSound || reviewWrongSound || endMusic;
     if (!audio || !previewSound || !connected || (phase !== null && (remaining === null || remaining <= 0))) return;
     const currentOperation = ++operation.current;
     unlocking.current = true;
@@ -177,6 +211,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       // Reload even after a missing file is fixed. play() must run in this gesture.
       playingReview.current = null;
       selectSource(audio, previewSound);
+      audio.loop = lobby && previewSound === introMusic;
       audio.playbackRate = 1;
       audio.load();
       if (endGameId && previewSound === endMusic) { playingEnd.current = endGameId; audio.currentTime = Math.max(0, endGameElapsedMs / 1000); }
@@ -210,7 +245,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       setStatus('error');
       setError('Sound could not load. Check the audio file and retry.');
     }} />
-    {sound || reviewCorrectSound || reviewWrongSound || endMusic ? <button type="button" className="small" onClick={enable}
+    {sound || reviewCorrectSound || reviewWrongSound || introMusic || endMusic ? <button type="button" className="small" onClick={enable}
       disabled={!connected || status === 'unlocking' || (phase !== null && (remaining === null || remaining <= 0))}>
       {status === 'unlocking' ? 'Enabling TV sounds...' : status === 'enabled' ? 'TV sounds enabled' :
         status === 'error' ? 'Retry TV sounds' : 'Enable TV sounds'}

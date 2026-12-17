@@ -111,8 +111,8 @@ test('editor handles drafts, validation, question IDs, reordering and conflict f
     await act(async () => { button('Move up').props.onClick(); });
     await act(async () => { field('Question', 'textarea').props.onChange({ target: { value: '' } }); });
     await act(async () => { button('Preview question').props.onClick(); });
-    assert.match(JSON.stringify(view.toJSON()), /Correct these fields before previewing/);
-    assert.equal(view.root.findAllByType(QuestionPreview).length, 0);
+    assert.equal(view.root.findByType(QuestionPreview).props.preview.question.question, 'Preview question');
+    await act(async () => { button('Close preview').props.onClick(); });
     await act(async () => { button('Save quiz').props.onClick(); });
     assert.match(JSON.stringify(view.toJSON()), /questions.0.question/);
     assert.equal(saves.length, 0);
@@ -132,8 +132,8 @@ test('editor handles drafts, validation, question IDs, reordering and conflict f
     assert.equal(view.root.findByType(QuestionPreview).props.generation, 2);
     await act(async () => { field('Question', 'textarea').props.onChange({ target: { value: '' } }); });
     await act(async () => { button('Refresh preview').props.onClick(); });
-    assert.equal(view.root.findByType(QuestionPreview).props.preview.question.question, 'Changed');
-    assert.match(view.root.findByType(QuestionPreview).props.error, /questions.0.question/);
+    assert.equal(view.root.findByType(QuestionPreview).props.preview.question.question, 'Preview question');
+    assert.equal(view.root.findByType(QuestionPreview).props.error, '');
     let prevented = false;
     await act(async () => { view.root.findByType('dialog').props.onCancel({ preventDefault: () => { prevented = true; } }); });
     assert.equal(prevented, true);

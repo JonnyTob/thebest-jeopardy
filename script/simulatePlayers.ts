@@ -14,13 +14,12 @@ export interface PlayerOptions {
 }
 type PlayerSocket = Socket<ServerEvents, ClientEvents>;
 
-export function parsePlayerOptions(args: string[]): PlayerOptions & { help: boolean; play: boolean } {
+export function parseSimulationOptions(args: string[]): PlayerOptions & { help: boolean } {
   const { values } = parseArgs({
     args,
     options: {
       count: { type: 'string', default: '12' },
       url: { type: 'string', default: 'http://localhost:3000' },
-      play: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -33,10 +32,10 @@ export function parsePlayerOptions(args: string[]): PlayerOptions & { help: bool
     url.pathname !== '/' || url.search || url.hash) {
     throw new Error('--url must be a server origin, such as http://localhost:3000 (without /play).');
   }
-  return { count, url: url.origin, help: values.help, play: values.play };
+  return { count, url: url.origin, help: values.help };
 }
 
-export async function joinLayoutPlayers(
+export async function joinSimulatedPlayers(
   options: PlayerOptions,
   attach?: (socket: PlayerSocket) => void,
   scheduling: { random?: () => number; signal?: AbortSignal } = {},
@@ -145,58 +144,56 @@ export async function joinLayoutPlayers(
 }
 
 async function main() {
-  const options = parsePlayerOptions(process.argv.slice(2));
+  const options = parseSimulationOptions(process.argv.slice(2));
   if (options.help) {
-    console.log('Usage: npm run players -- [--play] [--count 12] [--url http://localhost:3000]');
-    console.log('Joins random players for layout testing. Keep running to keep them online.');
+    console.log('Usage: npm run simulate-players -- [--count 12] [--url http://localhost:3000]');
+    console.log('Joins simulated players who buzz and submit placeholder answers.');
     console.log('Players join at random times within count x 0.5 seconds.');
-    console.log('Add --play to simulate buzzing and placeholder typed answers; the host still controls the game.');
+    console.log('The host still starts and judges the game.');
     console.log('Ctrl+C disconnects players, but their entries and scores remain.');
     return;
   }
-  console.log(`Joining ${options.count} ${options.play ? 'simulated' : 'layout-test'} players at ${options.url} over up to ${options.count * 0.5} seconds...`);
+  console.log(`Joining ${options.count} simulated players at ${options.url} over up to ${options.count * 0.5} seconds...`);
   const controller = new AbortController();
   const sockets: PlayerSocket[] = [];
   let stopped = false;
-  const simulator = options.play ? createPlayerSimulator({ onFatal: () => { process.exitCode = 1; stop(); } }) : undefined;
+  const simulator = createPlayerSimulator({ onFatal: () => { process.exitCode = 1; stop(); } });
   function stop() {
     if (stopped) return;
     stopped = true;
     controller.abort();
-    simulator?.stop();
+    simulator.stop();
     for (const socket of sockets) socket.disconnect();
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
-    console.log(`${options.play ? 'Simulated' : 'Layout-test'} players disconnected. Their names and scores remain in the game.`);
+    console.log(`Simulated players disconnected. Their names and scores remain in the game.`);
   }
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
-  simulator?.start();
+  simulator.start();
   try {
-    sockets.push(...await joinLayoutPlayers(options, simulator?.attach, { signal: controller.signal }));
+    sockets.push(...await joinSimulatedPlayers(options, simulator.attach, { signal: controller.signal }));
   } catch (error) {
     if (stopped) return;
-    simulator?.stop();
+    simulator.stop();
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
     throw error;
   }
-  console.log(`${sockets.length} players joined and connected. Open /display or /admin to inspect the layout.`);
-  console.log(options.play
-    ? 'Players will buzz and submit placeholder answers. Start and judge the game in the host console.'
-    : 'Players will not buzz or score automatically. Use host controls to adjust their scores.');
+  console.log(`${sockets.length} players joined and connected. Start the quiz in /admin.`);
+  console.log('Players will buzz and submit placeholder answers. Start and judge the game in the host console.');
   console.log('Press Ctrl+C to disconnect. Remove offline players in admin between questions, or restart the server.');
   for (const socket of sockets) {
     socket.on('disconnect', (reason) => {
       if (stopped) return;
-      console.error(`A layout-test player disconnected (${reason}). Stopping this batch; rerun the command to join a new batch.`);
+      console.error(`A simulated player disconnected (${reason}). Stopping this batch; rerun the command to join a new batch.`);
       process.exitCode = 1;
       stop();
     });
-    socket.on('session:error', (message) => console.error(`Layout-test player: ${message}`));
+    socket.on('session:error', (message) => console.error(`Simulated player: ${message}`));
     socket.on('player:identity', ({ playerId }) => {
       if (!playerId && !stopped) {
-        console.error('A layout-test player was removed from the game. Stopping this batch.');
+        console.error('A simulated player was removed from the game. Stopping this batch.');
         process.exitCode = 1;
         stop();
       }
@@ -206,7 +203,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   void main().catch((error: unknown) => {
-    console.error(`Unable to join simulated players: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Unable to start simulated players: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   });
 }

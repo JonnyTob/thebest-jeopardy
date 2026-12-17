@@ -161,6 +161,33 @@
       "text": "How many sides does a hexagon have?",
       "answer": "Six",
       "enabled": false
+    },
+    {
+      "id": "b59c4bf3-4d93-4752-8108-3fc04dfe2925",
+      "keyword": "Music loop",
+      "type": "audio",
+      "question": "Hvem er dette?",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 500,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 2
+      },
+      "media": "media/summer-69-II-10a5.wav",
+      "answer": "Summer of 69",
+      "visualizer": {
+        "enabled": true,
+        "style": "spectrum"
+      },
+      "playback": {
+        "durationSeconds": 2.5,
+        "loop": {
+          "increaseSeconds": 2.5
+        }
+      }
     }
   ]
 }

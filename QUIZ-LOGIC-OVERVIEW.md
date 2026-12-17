@@ -66,8 +66,6 @@ flowchart TD
 
 ### Buzzer path
 
-This diagram includes a **proposed simplification** for the no-correct-answer path: when buzzing closes, the official answer is shown and the question resolves. The current engine instead waits for the host to reveal and/or advance.
-
 ```mermaid
 flowchart TD
     P[BUZZER PATH] --> O[QUESTION_OPEN<br/>Display clue, point bar and closing countdown]
@@ -77,7 +75,7 @@ flowchart TD
     A -->|Host judges correct| K[Display official answer and points: 3 s]
     K -->|After 3 s| M[Finish remaining media or tile reveal, if any<br/>Buzzing closed]
     M --> D[Question resolved]
-    O -->|Timer expires or host closes| C[BUZZING CLOSED<br/>Display official answer]
+    O -->|Timer expires or host closes| C[BUZZING CLOSED<br/>Host may reveal answer or advance]
     C --> D
 ```
 
@@ -85,7 +83,7 @@ flowchart TD
 2. The host judges **Correct** or **Wrong**. A correct answer adds the frozen value; a wrong answer deducts half, rounded up to a whole point. `BUZZ_RESULT` shows a wrong result for two seconds or the official answer and awarded points for three seconds. The clue clock and media stay frozen during the hold.
 3. **Wrong:** the player is locked out. With `lockoutSeconds = 0`, the lockout lasts for this question; with a positive value, it expires after the result hold plus that many seconds. Timed lockout continues through pauses and other players' answers. After the result hold, the question reopens and the clue clock resumes for eligible players.
 4. **Correct:** the answer appears immediately while media is paused. After three seconds, remaining audio/video playback or tile reveal resumes with buzzing closed. The quiz advances automatically when it finishes. If its endpoint is unknown, the host skips the finishing media when ready.
-5. If time runs out while the question is open, it enters `QUESTION_CLOSED`. In the proposed flow, the official answer is then displayed and the question resolves. Currently, the host may reveal the answer and/or advance. Media ending or points reaching minimum alone never closes buzzing.
+5. If time runs out while the question is open, it enters `QUESTION_CLOSED`. The host may reveal the answer and/or advance. Media ending or points reaching minimum alone never closes buzzing.
 
 ### Typed-answer review path
 
@@ -126,15 +124,3 @@ Most game controls are blocked during `STARTING`, `NEXT_ROUND`, `BUZZ_RESULT`, `
 Only the TV plays audio/video. Playback start/end may constrain the clip; the server probes the natural duration of local WAV, MP3 and MP4 files. A correct buzzer ruling resumes remaining media after its three-second answer display. Unknown duration during `MEDIA_FINISH` needs a host skip. Browser autoplay, decoding or buffering can disagree with the server clock, so the host may need to enable or restart TV playback.
 
 The public question omits the official `answer`; the host receives it privately. Typed submissions are sent only to the host until a particular answer is shown during review. TV and phone countdowns interpolate between server snapshots, but the server remains authoritative for deadlines, first buzz, scores and phase changes. The editor's TV preview simulates a question timeline; it is not a live game or a player-submission simulation.
-
-## 7. Typed review checklist
-
-- [x] Use the closed typed state as a waiting point: submissions and roster frozen, official answer visible, review started only by an explicit host action. The existing `QUESTION_CLOSED` phase is sufficient.
-- [x] Make timer expiry and **Close submissions** use the same close operation. Remove automatic review start when all entries are pre-judged, and require closure before **Start review** is available; there is no direct open-to-review shortcut.
-- [x] Restrict fast approval to the closed state before review. Award its points immediately; undo restores judgments, scores, the revealed answer, and the waiting state.
-- [x] Group the frozen review roster into fast-approved correct, fast-approved wrong, no-answer, and unjudged submitted entries. No-answer players are not mixed into the wrong group or shown for manual review; empty groups are skipped.
-- [ ] Specify group timing and what appears on TV and phones while the official answer is visible, while each group is shown, and during individual manual review. Preserve answer privacy until the intended reveal point.
-- [ ] Update host controls and phase guards so review begins only on the host's command and cannot be bypassed by **Next question**. Preserve reset, restart, reconnect, and media playback behavior while waiting for review.
-- [ ] Update server snapshots, client rendering, and editor preview to reflect the new closed/revealed waiting step and separate no-answer group.
-- [ ] Add transition tests for timeout, early close, zero submissions, all pre-judged, mixed groups, empty groups, manual review, pause, undo, reset, last question, reconnect, and video continuing after submissions close. Update existing tests that assert automatic review or the combined wrong/missing group.
-- [ ] Once behavior is implemented and verified, revise the earlier “current behavior” sections of this file and the README to match the new flow.

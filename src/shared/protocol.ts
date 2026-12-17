@@ -166,12 +166,15 @@ export const serverSettingsSchema = z.object({
     .nullable().default('/media/sounds/countdown-beep.wav'),
   reviewWrongSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Review wrong sound must be a WAV file')
     .nullable().default('/media/sounds/countdown-beep.wav'),
+  audioCueSound: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Audio cue sound must be a WAV, MP3, OGG or M4A file')
+    .nullable().default('/media/sounds/beep.mp3'),
+  introMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Intro music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
   endMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'End music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
 }).strict();
 export type ServerSettings = z.infer<typeof serverSettingsSchema>;
 export const startupRulesSchema = z.object({
   title: z.string().trim().min(1).max(100),
-  rules: z.array(z.string().trim().min(1).max(180)).min(1).max(8),
+  rules: z.array(z.string().trim().min(1).max(180)).min(1).max(10),
 }).strict();
 export type StartupRules = z.infer<typeof startupRulesSchema>;
 export type StartupStep = 'welcome' | 'rules' | 'lobby';

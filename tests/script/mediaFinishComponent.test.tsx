@@ -29,7 +29,7 @@ const base: Snapshot = { ...game.snapshot(), phase: 'MEDIA_FINISH', clockRunning
     playback: { startSeconds: 2, endSeconds: 7 }, reveal: { effect: 'tiles', durationSeconds: 10, columns: 2, rows: 2, seed: 1 } } };
 
 function makeMedia() {
-  return { currentTime: 0, duration: 7, paused: true, plays: 0, pauses: 0,
+  return { currentTime: 0, duration: 7, paused: true, plays: 0, pauses: 0, onended: null as (() => void) | null,
     play() { this.plays++; this.paused = false; return Promise.resolve(); },
     pause() { this.pauses++; this.paused = true; },
   };
@@ -174,12 +174,12 @@ test('audio resumes after the result and a pending play is paused if disconnecte
   const media = makeMedia();
   let resolvePlay!: () => void;
   media.play = function () { this.plays++; this.paused = false; return new Promise<void>((resolve) => { resolvePlay = resolve; }); };
-  const state = { ...base, question: { ...base.question!, type: 'audio' as const, visualizer: { enabled: false, style: 'spectrum' as const } } };
+  const state = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: null }, question: { ...base.question!, type: 'audio' as const, visualizer: { enabled: false, style: 'spectrum' as const } } };
   let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(Media, { state: { ...state, phase: 'BUZZ_RESULT', displayClockRunning: false } }),
       { createNodeMock: (element) => element.type === 'canvas' ? { getContext: () => null } : media }); });
-    await act(async () => { view.root.findByType('audio').props.onLoadedMetadata(); });
+    await act(async () => { view.root.findAllByType('audio').at(-1)!.props.onLoadedMetadata(); });
     assert.equal(media.plays, 0);
     await act(async () => { view.update(createElement(Media, { state })); });
     assert.equal(media.plays, 1);
@@ -197,7 +197,7 @@ test('looping audio seeks to the synchronized start and stops at the current loo
   const previousCancel = globalThis.cancelAnimationFrame;
   Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
   const media = { ...makeMedia(), duration: 27 };
-  const state: Snapshot = { ...base, phase: 'QUESTION_OPEN', clockRunning: true, displayClockRunning: true,
+  const state: Snapshot = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: null }, phase: 'QUESTION_OPEN', clockRunning: true, displayClockRunning: true,
     mediaPositionSeconds: 15, mediaDurationSeconds: 27, mediaFinishRemainingMs: null,
     question: { ...base.question!, type: 'audio', visualizer: { enabled: false, style: 'spectrum' },
       playback: { startSeconds: 15, durationSeconds: 8, loop: { increaseSeconds: 2 } } } };
@@ -205,7 +205,7 @@ test('looping audio seeks to the synchronized start and stops at the current loo
   try {
     await act(async () => { view = create(createElement(Media, { state }),
       { createNodeMock: (element) => element.type === 'canvas' ? { getContext: () => null } : media }); });
-    const audio = view.root.findByType('audio');
+    const audio = view.root.findAllByType('audio').at(-1)!;
     await act(async () => { audio.props.onLoadedMetadata(); });
     assert.equal(media.currentTime, 15);
     assert.equal(media.paused, false);
@@ -223,6 +223,41 @@ test('looping audio seeks to the synchronized start and stops at the current loo
       clockRunning: false, displayClockRunning: false, mediaPositionSeconds: 33, mediaFinishRemainingMs: 0 } })); });
     assert.equal(media.currentTime, 25);
     assert.equal(media.paused, true);
+  } finally {
+    if (view) await act(async () => { view.unmount(); });
+    Object.assign(globalThis, { requestAnimationFrame: previousFrame, cancelAnimationFrame: previousCancel });
+  }
+});
+
+test('an audio cue plays before the clue and every loop segment', async () => {
+  const previousFrame = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+  const clue = { ...makeMedia(), duration: 27 };
+  const cue = makeMedia();
+  const state: Snapshot = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: '/media/sounds/beep.mp3' },
+    phase: 'QUESTION_OPEN', clockRunning: true, displayClockRunning: true, mediaPositionSeconds: 15, mediaDurationSeconds: 27,
+    question: { ...base.question!, type: 'audio', visualizer: { enabled: false, style: 'spectrum' },
+      playback: { startSeconds: 15, durationSeconds: 8, loop: { increaseSeconds: 2 } } } };
+  let audioElements = 0;
+  let view!: ReactTestRenderer;
+  try {
+    await act(async () => { view = create(createElement(Media, { state }), { createNodeMock: (element) => {
+      if (element.type === 'canvas') return { getContext: () => null };
+      if (element.type === 'audio') return audioElements++ === 0 ? cue : clue;
+      return clue;
+    } }); });
+    const playback = view.root.findAllByType('audio').at(-1)!;
+    await act(async () => { playback.props.onLoadedMetadata(); });
+    assert.equal(cue.plays, 1);
+    assert.equal(clue.plays, 0);
+    await act(async () => { cue.onended?.(); });
+    assert.equal(clue.plays, 1);
+    await act(async () => { view.update(createElement(Media, { state: { ...state, mediaPositionSeconds: 23 } })); });
+    assert.equal(cue.plays, 2);
+    assert.equal(clue.paused, true);
+    await act(async () => { cue.onended?.(); });
+    assert.equal(clue.plays, 2);
   } finally {
     if (view) await act(async () => { view.unmount(); });
     Object.assign(globalThis, { requestAnimationFrame: previousFrame, cancelAnimationFrame: previousCancel });
@@ -264,16 +299,35 @@ test('host can skip or restart unknown media but cannot adjust scores or remove 
   await act(async () => { view.unmount(); });
 });
 
-test('audio and video host previews never mount or play media', async () => {
-  for (const type of ['audio', 'video'] as const) {
-    let view!: ReactTestRenderer;
-    let nodeMocks = 0;
-    await act(async () => { view = create(createElement(Media, { state: { ...base, question: { ...base.question!, type } }, preview: true }),
-      { createNodeMock: () => { nodeMocks++; return makeMedia(); } }); });
-    assert.equal(view.root.findAllByType('audio').length, 0);
-    assert.equal(view.root.findAllByType('video').length, 0);
-    assert.equal(nodeMocks, 0);
+test('audio and video editor previews mount media, and audio loops using browser metadata before saving', async () => {
+  const previousFrame = globalThis.requestAnimationFrame;
+  const previousCancel = globalThis.cancelAnimationFrame;
+  Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
+  const audio = makeMedia();
+  const audioState: Snapshot = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: null }, phase: 'QUESTION_OPEN', displayClockRunning: true, mediaDurationSeconds: null,
+    question: { ...base.question!, type: 'audio', playback: { startSeconds: 0, durationSeconds: 5, loop: { increaseSeconds: 2 } },
+      visualizer: { enabled: false, style: 'spectrum' } } };
+  let view!: ReactTestRenderer;
+  try {
+    await act(async () => { view = create(createElement(Media, { state: audioState, preview: true }), {
+      createNodeMock: (node) => node.type === 'canvas' ? { getContext: () => null } : audio,
+    }); });
+    const element = view.root.findAllByType('audio').at(-1)!;
+    await act(async () => { element.props.onLoadedMetadata(); });
+    assert.equal(audio.plays, 1);
+    assert.equal(audio.currentTime, audioState.mediaPositionSeconds);
+    assert.equal(view.root.findAllByProps({ role: 'alert' }).length, 0);
     await act(async () => { view.unmount(); });
+
+    const video = makeMedia();
+    await act(async () => { view = create(createElement(Media, { state: { ...base, question: { ...base.question!, type: 'video' } }, preview: true }),
+      { createNodeMock: () => video }); });
+    const videoElement = view.root.findByType('video');
+    await act(async () => { videoElement.props.onLoadedMetadata(); });
+    assert.equal(video.plays, 1);
+  } finally {
+    if (view) await act(async () => { view.unmount(); });
+    Object.assign(globalThis, { requestAnimationFrame: previousFrame, cancelAnimationFrame: previousCancel });
   }
 });
 

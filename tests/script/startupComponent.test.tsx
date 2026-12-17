@@ -55,8 +55,8 @@ test('TV startup screens show a live player panel, Wi-Fi only when published, an
   assert.match(html, /Join from your phone/);
   send({ type: 'nextStartup' });
   html = render();
-  assert.match(html, /How to play/);
-  assert.match(html, /A wrong buzz loses points/);
+  assert.match(html, /How this quiz works/);
+  assert.match(html, /A wrong buzz loses half and locks you out/);
   assert.doesNotMatch(html, /shared password|Guest network|Join from your phone|SECRET CLUE/);
   send({ type: 'nextStartup' });
   html = render();

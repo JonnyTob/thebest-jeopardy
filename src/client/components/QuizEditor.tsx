@@ -185,7 +185,10 @@ export function QuizEditor({ passcode, onDirtyChange, gameState, quizId }: { pas
     setArchive({ ...archive!, questions }); setSelected(target);
   }
   function openPreview() {
-    const parsed = archiveQuestionSchema.safeParse({ ...question, answer: 'Preview only' });
+    // A draft does not need host-only content to render its clue. Keep save
+    // validation strict, but substitute preview-only text for empty fields.
+    const parsed = archiveQuestionSchema.safeParse({ ...question,
+      question: question.question.trim() || 'Preview question', answer: 'Preview only' });
     const settings = settingsSchema.safeParse({ ...(globalSettings ?? gameState.settings), ...archive!.gameSetup, title: archive!.quiz.title });
     if (!parsed.success || !settings.success) {
       const errors = [
@@ -194,7 +197,7 @@ export function QuizEditor({ passcode, onDirtyChange, gameState, quizId }: { pas
       ];
       setIssues(errors);
       setPreviewError(errors.map((issue) => `${issue.path}: ${issue.message}`).join('; '));
-      setError('Correct these fields before previewing the question. An answer is not required for preview.');
+      setError(`Unable to preview: ${errors.map((issue) => `${issue.path || 'Question'} — ${issue.message}`).join('; ')}`);
       return;
     }
     if (parsed.data.media && !files.includes(parsed.data.media)) {

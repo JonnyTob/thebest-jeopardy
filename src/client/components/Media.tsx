@@ -8,11 +8,7 @@ export function Media({ state, preview = false }: { state: Snapshot; preview?: b
   if (!question) return null;
   if (question.type === 'text') return <div className="text-clue">{question.text || question.question}</div>;
   if (question.type === 'image') return <ImageClue key={question.id} question={question} progress={preview ? 1 : state.revealProgress} />;
-  if (preview) return <div className="media-preview-placeholder">
-    <span className="eyebrow">{question.type.toUpperCase()} CLUE</span>
-    <p>{question.media}</p><small>Playback is on the TV only.</small>
-  </div>;
-  return <Playback key={question.id} state={state} question={question} />;
+  return <Playback key={question.id} state={state} question={question} preview={preview} />;
 }
 
 function ImageClue({ question, progress }: { question: PublicQuestion; progress: number }) {
@@ -31,8 +27,9 @@ function ImageClue({ question, progress }: { question: PublicQuestion; progress:
   </div>;
 }
 
-function Playback({ state, question }: { state: Snapshot; question: PublicQuestion }) {
+function Playback({ state, question, preview }: { state: Snapshot; question: PublicQuestion; preview: boolean }) {
   const mediaRef = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
+  const cueRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioRef = useRef<{ context: AudioContext; analyser: AnalyserNode } | null>(null);
   const currentState = useRef(state);
@@ -41,9 +38,13 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
   const [needsUnlock, setNeedsUnlock] = useState(false);
   const [ended, setEnded] = useState(false);
   const [ready, setReady] = useState(false);
+  const [previewDuration, setPreviewDuration] = useState<number | null>(null);
   const [visualizerReady, setVisualizerReady] = useState(false);
   const lastMediaVersion = useRef(-1);
   const lastLoopIndex = useRef(-1);
+  const lastCueSegment = useRef<string | null>(null);
+  const cuePlayed = useRef(false);
+  const cuePending = useRef(false);
 
   function enableVisualizer() {
     if (question.type !== 'audio' || question.visualizer?.enabled === false || !mediaRef.current) return;
@@ -60,7 +61,7 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
     });
   }
 
-  function play() {
+  function playMedia() {
     const media = mediaRef.current;
     if (!media) return;
     void media.play().then(() => {
@@ -77,12 +78,38 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
     });
   }
 
+  function play() {
+    const cue = cueRef.current;
+    const cueSound = question.type === 'audio' ? state.serverSettings.audioCueSound : null;
+    if (cueSound && cue && !cuePlayed.current) {
+      if (cuePending.current) return;
+      cuePending.current = true;
+      mediaRef.current?.pause();
+      cue.src = cueSound;
+      cue.currentTime = 0;
+      void cue.play().then(() => {
+        cue.onended = () => {
+          cuePending.current = false;
+          cuePlayed.current = true;
+          if (currentState.current.displayClockRunning) playMedia();
+        };
+      }).catch((cause: unknown) => {
+        cuePending.current = false;
+        const name = typeof cause === 'object' && cause !== null && 'name' in cause ? cause.name : undefined;
+        if (name === 'NotAllowedError') setNeedsUnlock(true);
+        else setError('Audio cue could not play. Check the configured sound file and retry.');
+      });
+      return;
+    }
+    playMedia();
+  }
+
   useEffect(() => {
     const media = mediaRef.current;
     if (!media || !ready) return;
     const playback = question.playback;
     const looping = question.type === 'audio' && !!playback?.loop;
-    const duration = state.mediaDurationSeconds;
+    const duration = state.mediaDurationSeconds ?? (preview ? previewDuration : null);
     if (looping && (!duration || duration <= (playback?.startSeconds ?? 0))) {
       media.pause();
       setError('Unable to synchronize looping audio: the media duration is unavailable.');
@@ -91,6 +118,14 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
     const segment = looping && playback && duration ? audioLoopSegment(playback,
       Math.max(0, state.mediaPositionSeconds - (playback.startSeconds ?? 0)), duration,
       state.mediaFinishRemainingMs === 0 || (!state.displayClockRunning && state.phase !== 'QUESTION_OPEN')) : null;
+    const cueSegment = `${state.mediaVersion}:${segment?.index ?? 0}`;
+    if (cueSegment !== lastCueSegment.current) {
+      cueRef.current?.pause();
+      cuePlayed.current = false;
+      cuePending.current = false;
+      if (question.type === 'audio' && state.serverSettings.audioCueSound) media.pause();
+      lastCueSegment.current = cueSegment;
+    }
     const end = Math.min(segment?.end ?? playbackEnd(playback), Number.isFinite(media.duration) ? media.duration : Infinity);
     const target = Math.min(segment?.position ?? state.mediaPositionSeconds, end);
     const finishEnd = state.phase === 'MEDIA_FINISH' && state.mediaFinishRemainingMs !== null
@@ -106,7 +141,7 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
     if (state.displayClockRunning && !atEnd) {
       if (media.paused && !needsUnlock) play();
     } else media.pause();
-  }, [state.mediaPositionSeconds, state.mediaDurationSeconds, state.displayClockRunning, state.mediaVersion, state.phase, state.mediaFinishRemainingMs, ready, question.playback, question.type, needsUnlock]);
+  }, [state.mediaPositionSeconds, state.mediaDurationSeconds, state.displayClockRunning, state.mediaVersion, state.phase, state.mediaFinishRemainingMs, ready, preview, previewDuration, question.playback, question.type, needsUnlock]);
 
   useEffect(() => {
     if (question.type !== 'audio') return;
@@ -141,7 +176,11 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
   const mediaProps = {
     src: question.media,
     preload: 'auto',
-    onLoadedMetadata: () => { setReady(true); setError(''); },
+    onLoadedMetadata: () => {
+      const duration = mediaRef.current?.duration ?? NaN;
+      setPreviewDuration(Number.isFinite(duration) && duration > 0 ? duration : null);
+      setReady(true); setError('');
+    },
     onError: () => {
       const media = mediaRef.current;
       const code = media?.error?.code;
@@ -153,7 +192,7 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
     onTimeUpdate: () => {
       const media = mediaRef.current;
       const playback = question.playback;
-      const duration = state.mediaDurationSeconds;
+      const duration = state.mediaDurationSeconds ?? (preview ? previewDuration : null);
       const segment = question.type === 'audio' && playback?.loop && duration
         && duration > (playback.startSeconds ?? 0)
         ? audioLoopSegment(playback, Math.max(0, state.mediaPositionSeconds - (playback.startSeconds ?? 0)), duration,
@@ -170,6 +209,7 @@ function Playback({ state, question }: { state: Snapshot; question: PublicQuesti
   };
   const openEndCaption = question.mode === 'typed' ? 'Clip ended / submissions stay open' : 'Clip ended / buzzing stays open';
   return <div className="playback-clue">
+    {question.type === 'audio' && state.serverSettings.audioCueSound && <audio ref={cueRef} preload="auto" />}
     {question.type === 'video'
       ? <video {...mediaProps} playsInline ref={(element) => { mediaRef.current = element; }} />
       : <><audio {...mediaProps} ref={(element) => { mediaRef.current = element; }} />

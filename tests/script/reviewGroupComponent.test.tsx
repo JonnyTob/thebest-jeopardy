@@ -294,3 +294,22 @@ test('missing answers display as a static silent group on TV, host and phones', 
     if (view) await act(async () => { view.unmount(); });
   }
 });
+
+test('a no-answer review result remains neutral if rendered outside the grouped flow', async () => {
+  const game = new GameEngine({ id: 1, title: 'No answer', questions: [
+    { id: 'one', type: 'text', mode: 'typed', fixedPoints: 250, question: 'Clue', answer: 'SECRET' },
+  ] });
+  const player = game.join({ name: 'Player', avatarId: 'fox' });
+  const state: Snapshot = { ...game.snapshot(), phase: 'REVIEW', reviewGroup: null,
+    review: { playerId: player.id, answer: null, correct: false }, reviewResultId: 'no-answer', reviewRemainingMs: 2000 };
+  let view!: ReactTestRenderer;
+  try {
+    await act(async () => { view = create(createElement(QuestionClue, { state })); });
+    assert.equal(view.root.findAll((node) => typeof node.props.className === 'string'
+      && node.props.className.includes('review-result-animation')).length, 0);
+    assert.ok(view.root.findAllByType('p').some((node) => node.props.className === 'muted'
+      && node.children.join('') === 'No answer / +0'));
+  } finally {
+    if (view) await act(async () => { view.unmount(); });
+  }
+});

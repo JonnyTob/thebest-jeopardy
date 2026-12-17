@@ -18,6 +18,32 @@ export function DisplayPage() {
 export function DisplayScreen({ state, connected, receivedAt, preview = false }: {
   state: Snapshot; connected: boolean; receivedAt: number; preview?: boolean;
 }) {
+  const group = state.phase === 'REVIEW_GROUP' ? state.reviewGroup : null;
+  const starting = state.phase === 'STARTING';
+  const nextRound = state.phase === 'NEXT_ROUND';
+  return <>
+    {!preview && <CountdownSound sound={state.serverSettings.countdownSound}
+      reviewCorrectSound={state.serverSettings.reviewCorrectSound}
+      reviewWrongSound={state.serverSettings.reviewWrongSound}
+      introMusic={state.serverSettings.introMusic} lobby={state.phase === 'LOBBY'}
+      endMusic={state.serverSettings.endMusic}
+      endGameId={state.phase === 'GAME_FINISHED' ? state.endGameId ?? null : null}
+      endGameElapsedMs={state.endGameElapsedMs ?? 9000}
+      id={state.countdownId}
+      phase={starting ? 'STARTING' : nextRound ? 'NEXT_ROUND' : null}
+      remaining={starting ? state.startCountdownMs : nextRound ? state.nextRoundCountdownMs : null}
+      reviewResultId={group?.outcome === 'missing' ? null : group?.id ?? state.buzzResult?.id ?? state.reviewResultId}
+      reviewRemainingMs={group?.remainingMs ?? state.buzzResult?.remainingMs ?? state.reviewRemainingMs}
+      reviewCorrect={group ? group.outcome === 'missing' ? null : group.outcome === 'correct' : state.buzzResult?.correct ?? state.review?.correct ?? null}
+      reviewHoldMs={group ? REVIEW_GROUP_MS : REVIEW_RESULT_MS}
+      connected={connected} receivedAt={receivedAt} />}
+    <DisplayScreenContent state={state} connected={connected} receivedAt={receivedAt} preview={preview} />
+  </>;
+}
+
+function DisplayScreenContent({ state, connected, receivedAt, preview }: {
+  state: Snapshot; connected: boolean; receivedAt: number; preview: boolean;
+}) {
   const active = state.phase === 'ANSWERING' || state.phase === 'BUZZ_RESULT'
     ? state.players.find((p) => p.id === state.activePlayerId) : undefined;
   const players = state.leaderboardIds.slice(0, state.settings.leaderboardCount)
@@ -66,10 +92,6 @@ export function DisplayScreen({ state, connected, receivedAt, preview = false }:
   </main>;
 
   if (finished) return <main className="tv-shell final-screen">
-    {!preview && <CountdownSound sound={state.serverSettings.countdownSound}
-      reviewCorrectSound={state.serverSettings.reviewCorrectSound} reviewWrongSound={state.serverSettings.reviewWrongSound}
-      endMusic={state.serverSettings.endMusic} endGameId={state.endGameId ?? null} endGameElapsedMs={state.endGameElapsedMs ?? 9000}
-      id={null} phase={null} remaining={null} connected={connected} receivedAt={receivedAt} />}
     <header className="tv-header"><Brand staticView={preview} /><QuizName title={state.settings.title} id={state.quizId} />
       <span className="question-counter">THAT IS A WRAP</span></header>
     {!connected && <div className="tv-offline" role="alert">Connection lost. Waiting to reconnect.</div>}
@@ -77,18 +99,6 @@ export function DisplayScreen({ state, connected, receivedAt, preview = false }:
   </main>;
 
   return <main className="tv-shell">
-    {!preview && <CountdownSound sound={state.serverSettings.countdownSound}
-      reviewCorrectSound={state.serverSettings.reviewCorrectSound}
-      reviewWrongSound={state.serverSettings.reviewWrongSound}
-      endMusic={state.serverSettings.endMusic}
-      id={state.countdownId}
-      phase={starting ? 'STARTING' : nextRound ? 'NEXT_ROUND' : null}
-      remaining={starting ? state.startCountdownMs : nextRound ? state.nextRoundCountdownMs : null}
-      reviewResultId={group?.outcome === 'missing' ? null : group?.id ?? state.buzzResult?.id ?? state.reviewResultId}
-      reviewRemainingMs={group?.remainingMs ?? state.buzzResult?.remainingMs ?? state.reviewRemainingMs}
-      reviewCorrect={group ? group.outcome === 'missing' ? null : group.outcome === 'correct' : state.buzzResult?.correct ?? state.review?.correct ?? null}
-      reviewHoldMs={group ? REVIEW_GROUP_MS : REVIEW_RESULT_MS}
-      connected={connected} receivedAt={receivedAt} />}
     <header className="tv-header"><Brand staticView={preview} /><QuizName title={state.settings.title} id={state.quizId} />
       <span className="question-counter">{lobby ? 'WELCOME TO THE SHOW' : starting ? 'GET READY' : finished ? 'THAT IS A WRAP' :
         `QUESTION ${String(state.questionIndex + 1).padStart(2, '0')} / ${state.questionCount}`}</span></header>
@@ -97,7 +107,7 @@ export function DisplayScreen({ state, connected, receivedAt, preview = false }:
     <section className="tv-stage">
       <div className={`panel clue-panel ${preGame ? 'lobby-cover-panel' : ''}`}>
         {preGame ? <QuizCover key={`${state.quizId}:${state.coverImage}`} title={state.settings.title} id={state.quizId} image={state.coverImage} />
-          : intro || (preview && nextRound) ? <div className="tv-welcome"><h1>Get ready to play</h1></div> : <QuestionClue state={state} />}
+          : intro || (preview && nextRound) ? <div className="tv-welcome"><h1>Get ready to play</h1></div> : <QuestionClue state={state} preview={preview} />}
       </div>
       <aside className={`panel tv-buzzer ${lobby ? 'lobby-buzzer' : open ? 'is-open' : active ? 'is-answering' : ''}`}>
         <span className="eyebrow">{typed ? 'ANSWER STATUS' : 'BUZZER STATUS'}</span>

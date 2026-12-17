@@ -70,8 +70,9 @@ npm start
     "maxPlayers": 12,
     "typeBuzzAnnouncementSeconds": 3,
     "countdownSound": "/media/sounds/countdown-beep.wav",
-    "reviewCorrectSound": "/media/sounds/countdown-beep.wav",
-    "reviewWrongSound": "/media/sounds/countdown-beep.wav",
+    "reviewCorrectSound": "/media/sounds/points-won.wav",
+    "reviewWrongSound": "/media/sounds/points-lost.wav",
+    "audioCueSound": "/media/sounds/beep.mp3",
     "endMusic": null
   },
   "gameSetup": {
@@ -130,13 +131,25 @@ npm start
     setting, not a per-quiz option. Restart after changing the setting; rebuild
     production after adding or replacing the WAV asset.
   - `reviewCorrectSound` and `reviewWrongSound`: independent local WAV paths for
-    correct and wrong answers during TV review and buzzer rulings. Each defaults
-    to `/media/sounds/countdown-beep.wav` as a placeholder and can independently be
-    set to `null` to disable it. For custom sounds, place WAV files under
+    correct and wrong answers during TV review and buzzer rulings. The configured
+    files are `/media/sounds/points-won.wav` and `/media/sounds/points-lost.wav`.
+    Either can be set to `null` to disable it. For custom sounds, place WAV files under
     [src/public/media/](./src/public/media/) and use their `/media/...wav` paths.
     They are global server settings; restart after changing them and rebuild
     production after adding or replacing assets. They remain enabled by default
     even if `countdownSound` is `null`.
+  - `audioCueSound`: optional local WAV, MP3, OGG or M4A path played once on the
+    TV immediately before every audio clue, including looping audio. Defaults to
+    `/media/sounds/beep.mp3`; set it to `null` to start audio clues immediately.
+    It is a global server setting. Restart after changing it and rebuild production
+    after adding or replacing the asset.
+  - `introMusic`: optional local WAV, MP3, OGG or M4A path played in a loop on
+    the TV during the welcome, rules and lobby screens. The configured track is
+    `/media/sounds/sonican-flash-quiz-loop-236356.mp3`; set it to `null` to
+    disable it. Music stops when the host starts the quiz countdown. Place
+    shared tracks in [src/public/media/sounds/](./src/public/media/sounds/).
+    Browser autoplay may require clicking **Enable TV sounds** on the TV.
+    Restart after changing the setting and rebuild production after adding a file.
   - `endMusic`: optional local WAV, MP3, OGG or M4A path for the final results,
     such as `/media/sounds/finale.mp3`. Defaults to `null` (disabled). Place the
     file under [src/public/media/](./src/public/media/), restart the server, and
@@ -211,7 +224,7 @@ the Type + buzz introduction. Direct integrations using the existing host
 `start` command can still start immediately for backward compatibility.
 
 Edit [startup-rules.json](./startup-rules.json) to change the global rules shown
-on the TV. Supply a title (1-100 characters) and 1-8 rule strings (up to 180
+on the TV. Supply a title (1-100 characters) and 1-10 rule strings (up to 180
 characters each), then restart the server. Invalid or missing rules files stop
 startup with an error. Rules apply to every quiz and are not saved per quiz.
 
@@ -582,7 +595,6 @@ seconds. After its result hold, the final ruling advances via the
 three-second next-round countdown (or finishes the quiz). A wrong or missing
 typed answer earns zero, unlike the negative penalty for a wrong buzzer answer.
 Clip endings do not close questions; typed submission deadlines do.
-The `players` helper can optionally simulate typed answers and buzzing with `--play`.
 
 All referenced media is bundled and works offline: the original rocket image,
 an original ringed-planet illustration, a synthesized WAV (three ascending notes,
@@ -733,68 +745,21 @@ implementation can replace JSON without changing the game engine.
 
 ## Validation
 
-### Populate the screens with test players
+### Simulate active players
 
-The helper lives in [script/](./script/). Tests are grouped under
-[tests/](./tests/) by server, shared code, and scripts; they are separate from
-the application source and production build.
-
-Start the app normally (`npm run dev` or `npm start`), then open a **second
-terminal** in the repository root:
+Start the app in one terminal, then run this from the repository root in another:
 
 ```sh
-npm run players
+npm run simulate-players -- --count 8
 ```
 
-This joins **12 randomly named players with random avatars** and keeps them
-online while you inspect `/display` and `/admin`. Names adapt to the server's
-nickname length limit; collisions with existing players are retried. The TV shows the top eight by default;
-admin lists every player.
-
-Players join at independent random times within a window of **0.5 seconds per
-player**. For example, 10 players are scheduled over 0-5 seconds, and the
-default 12 over 0-6 seconds. Network delays can make individual joins take longer.
-This applies to both layout testing and `--play`.
-
-To change the count or target server:
-
-```sh
-npm run players -- --count 24
-npm run players -- --count 8 --url http://localhost:3001
-npm run players -- --help
-```
-
-The count must be between 1 and 100 per run. Use the server origin for `--url`,
-not the `/play` page. These are simulated socket clients, not browser windows.
-They do **not** buzz, answer, or change scores automatically. Use the host's
-manual score adjustments to test different rankings and negative scores.
-
-Keep the helper running while testing. **Ctrl+C disconnects its players but
-does not delete them or their scores.** Remove them in admin between questions,
-or restart the server to clear the entire session. A lost connection or removed
-test player stops the batch with an explicit message; rerun to create a new batch.
-
-### Simulate players with a manual host
-
-For active test players, run the app in a separate test session and use:
-
-```sh
-npm run players -- --play --count 8
-```
-
-The simulated players use normal player connections. They submit placeholder
-answers and buzz at varied times on Buzzer, Typed, and Type + buzz questions.
-Some players may not answer. They observe pauses, lockouts, question deadlines
-and Type + buzz's typing window. The host still starts the quiz, judges spoken
-and typed answers, handles review and advances when necessary. The terminal
-logs submissions and a **random suggested ruling** for each accepted buzz; the
-host decides whether to follow it. Placeholder answers are not the quiz's real
-answers, and no simulated player speaks aloud.
-
-`--play` changes real game state and scores and uses player slots. Use an
-isolated test session rather than a live quiz. Ctrl+C stops the helper and
-disconnects its players but does not remove them or their scores. Without
-`--play`, players join for layout testing only.
+The simulated players join over a short random interval, then submit placeholder
+typed answers and buzz when eligible. Advance the welcome and rules screens and
+start the quiz in `/admin`; the host still judges answers and advances the game.
+Press Ctrl+C to disconnect the simulated players. Their names and scores remain
+until removed by the host or the server restarts. Use `--url http://localhost:3001`
+to target another server origin. This command changes the active game, so use a
+test session.
 
 ### Player snapshot load probe
 
@@ -815,8 +780,6 @@ npm run build
 Tests cover exact scoring boundaries, first-buzz arbitration, frozen clocks,
 wrong-answer lockouts, undo, duplicate/stale commands, private-answer filtering,
 12-player ordering, reconnects, host authorization, and deterministic reveals.
-The layout-player helper is also tested for argument validation, joining 12
-distinct online players, and clean disconnection on Ctrl+C.
 
 ## POC limits / next steps
 

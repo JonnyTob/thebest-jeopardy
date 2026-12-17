@@ -4,11 +4,12 @@ import { REVIEW_GROUP_MS, REVIEW_GROUP_PAGE_SIZE, REVIEW_RESULT_MS, BUZZ_CORRECT
 import { Avatar, countdownSeconds, questionTimerMs } from './Common';
 import { Media } from './Media';
 
-export function QuestionClue({ state }: { state: Snapshot }) {
+export function QuestionClue({ state, preview = false }: { state: Snapshot; preview?: boolean }) {
   const reviewedPlayer = state.players.find((player) => player.id === state.review?.playerId);
   const answeringPlayer = state.phase === 'ANSWERING' ? state.players.find((player) => player.id === state.activePlayerId) : undefined;
   const buzzResult = state.phase === 'BUZZ_RESULT' ? state.buzzResult : null;
   const buzzPlayer = state.players.find((player) => player.id === buzzResult?.playerId);
+  const missingReview = state.phase === 'REVIEW' && state.review?.answer === null;
   const timerMs = questionTimerMs(state);
   const remainingMs = Math.max(0, timerMs - state.clueElapsedMs);
   const remainingSeconds = countdownSeconds(remainingMs);
@@ -16,9 +17,9 @@ export function QuestionClue({ state }: { state: Snapshot }) {
 
   return <>
     <div className="clue-heading"><span className="eyebrow">THE QUESTION</span><h1>{state.question?.question}</h1></div>
-    <div className="media-area"><Media state={state} />
+    <div className="media-area"><Media state={state} preview={preview} />
       {state.revealedAnswer && !buzzResult?.correct && <div className="answer-reveal"><span className="eyebrow">THE ANSWER</span><h2>{state.revealedAnswer}</h2></div>}
-      {state.phase === 'REVIEW' && state.reviewResultId && state.review?.correct !== null && state.review?.correct !== undefined
+      {state.phase === 'REVIEW' && !missingReview && state.reviewResultId && state.review?.correct !== null && state.review?.correct !== undefined
         && <ReviewResultAnimation key={state.reviewResultId} correct={state.review.correct} remaining={state.reviewRemainingMs} />}
       {buzzResult && <ReviewResultAnimation key={buzzResult.id} correct={buzzResult.correct} remaining={buzzResult.remainingMs}
         duration={buzzResult.correct ? BUZZ_CORRECT_ANSWER_MS : REVIEW_RESULT_MS} />}
@@ -28,7 +29,7 @@ export function QuestionClue({ state }: { state: Snapshot }) {
         <span className="eyebrow">ANSWER {state.reviewIndex + 1} / {state.reviewCount}</span>
         {reviewedPlayer && <div className="review-player"><Avatar id={reviewedPlayer.avatarId} /><h2>{reviewedPlayer.name}</h2></div>}
         <strong className="review-answer">{state.review.answer ?? 'No answer'}</strong>
-        {state.review.correct !== null && <p className={state.review.correct ? 'positive' : 'negative'}>
+        {state.review.correct !== null && <p className={state.review.correct ? 'positive' : missingReview ? 'muted' : 'negative'}>
           {state.review.correct ? `Correct +${state.review.points ?? state.question?.fixedPoints}` : state.review.answer === null ? 'No answer / +0' : 'Wrong / +0'}</p>}
       </section>}
       {answeringPlayer && <section className="review-overlay" aria-label="Player answering" aria-live="polite" aria-atomic="true">
