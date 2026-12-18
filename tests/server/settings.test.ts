@@ -7,6 +7,7 @@ import { JsonQuizSettingsStorage, loadGlobalSettings, saveShowMissingAnswerGroup
 import { GameEngine } from '../../src/server/engine.js';
 import { randomUUID } from 'node:crypto';
 import { hostCommandSchema, serverSettingsSchema } from '../../src/shared/protocol.js';
+import { podiumDefaults, podiumTimeline } from '../../src/shared/podium.js';
 
 const defaults = {
   leaderboardCount: 8, startPoints: 500, minimumPoints: 100, dropPoints: 100,
@@ -214,6 +215,19 @@ test('removed typed-answer grace setting is rejected from global and archive con
   }
 });
 
+test('podium settings control cue files and fractional delays and reject invalid values', () => {
+  const settings = serverSettingsSchema.parse({ podiumFanfare: '/media/shared/custom.wav', podiumWinnerFanfare: null,
+    podiumIntroSeconds: 0, podiumFanfareGapSeconds: 0.1, podiumMusicDelaySeconds: 1.5, podiumLeaderboardDelaySeconds: 3 });
+  const result = podiumTimeline([30, 20, 10], { '/media/shared/custom.wav': 1 }, settings);
+  assert.deepEqual(result.cues.map(c => [c.atMs, c.sound]), [[0, '/media/shared/custom.wav'], [1100, '/media/shared/custom.wav'], [2200, null]]);
+  assert.equal(result.musicStartMs, 3700);
+  assert.equal(result.completeMs, 6700);
+  for (const invalid of [{ podiumMusicVolume: 1.1 }, { podiumFanfareVolume: -1 }, { podiumIntroSeconds: -1 },
+    { podiumFanfareGapSeconds: 61 }, { podiumFanfare: '/media/shared/logo.png' }, { podiumWinnerFanfare: 'https://example.com/win.mp3' }]) {
+    assert.equal(serverSettingsSchema.safeParse(invalid).success, false);
+  }
+});
+
 test('global sections load defaults, respect environment overrides and reject invalid configuration', () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-global-settings-'));
   const file = path.join(directory, 'settings.json');
@@ -221,7 +235,7 @@ test('global sections load defaults, respect environment overrides and reject in
     const serverDefaults = { startupQuizId: 100001, maxPlayerNameLength: 24, requireAdminPasscode: true, maxPlayers: 12, showMissingAnswerGroup: false, typeBuzzAnnouncementSeconds: 3,
       countdownSound: '/media/shared/countdown-beep.wav',
       reviewCorrectSound: '/media/shared/countdown-beep.wav', reviewWrongSound: '/media/shared/countdown-beep.wav',
-      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null };
+      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null, ...podiumDefaults };
     const config = { branding, server: { port: 3000, joinOrigin: 'http://example.com:3000' }, gameSetup: defaults };
     writeFileSync(file, JSON.stringify(config));
     assert.deepEqual(loadGlobalSettings(file, {}), { ...config, server: { ...config.server, ...serverDefaults } });
@@ -232,7 +246,8 @@ test('global sections load defaults, respect environment overrides and reject in
     const customServer = { ...config.server, startupQuizId: 100001, maxPlayerNameLength: 32, requireAdminPasscode: false, maxPlayers: 20, showMissingAnswerGroup: true, typeBuzzAnnouncementSeconds: 7,
       countdownSound: '/media/custom/countdown.wav',
       reviewCorrectSound: '/media/custom/correct.wav', reviewWrongSound: '/media/custom/wrong.wav', audioCueSound: '/media/custom/cue.mp3',
-      introMusic: '/media/custom/intro.mp3', endMusic: '/media/custom/end.mp3' };
+      introMusic: '/media/custom/intro.mp3', endMusic: '/media/custom/end.mp3', ...podiumDefaults,
+      podiumMusicVolume: 0.4, podiumFanfareVolume: 0.8, podiumWinnerFanfare: null };
     writeFileSync(file, JSON.stringify({ ...config, server: customServer }));
     assert.deepEqual(loadGlobalSettings(file, {}).server, customServer);
     writeFileSync(file, JSON.stringify(config));

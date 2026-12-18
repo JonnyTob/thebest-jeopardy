@@ -1,4 +1,5 @@
 import { Avatar } from './Common';
+import { currentPodiumCue, podiumTimeline } from '../../shared/podium';
 import type { Player, Snapshot } from '../../shared/protocol';
 
 /** Equal scores share a competition rank; no player is excluded from the final list. */
@@ -13,11 +14,12 @@ export function finalRanks(state: Snapshot): { player: Player; rank: number }[] 
 }
 
 export function FinalResults({ state }: { state: Snapshot }) {
-  const elapsed = state.endGameElapsedMs ?? 9000;
   const ranked = finalRanks(state);
-  const complete = elapsed >= 9000;
-  const revealRank = elapsed < 2000 ? 0 : elapsed < 4000 ? 3 : elapsed < 6000 ? 2 : 1;
-  const podium = ranked.filter(({ rank }) => rank <= 3 && (rank >= revealRank || complete) && (revealRank !== 0 || complete));
+  const timeline = state.podium ?? podiumTimeline(ranked.map(({ player }) => player.score), {}, state.serverSettings);
+  const elapsed = state.endGameElapsedMs ?? timeline.completeMs;
+  const complete = elapsed >= timeline.completeMs;
+  const revealRank = currentPodiumCue(timeline, elapsed)?.rank ?? 0;
+  const podium = ranked.filter(({ rank }) => rank <= 3 && (complete || (revealRank > 0 && rank >= revealRank)));
   return <section className="final-results" aria-label="Final results">
     {!complete && revealRank === 0 ? <div className="final-intro" role="status"><span className="eyebrow">THE QUIZ IS COMPLETE</span><h1>Game over!</h1><p>Let’s see the final results.</p></div> : <>
       <div className="final-confetti" aria-hidden="true">✦ ✧ ✦ ✧ ✦</div>

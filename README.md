@@ -99,7 +99,15 @@ own media folder; the quiz editor manages those files separately.
     "reviewWrongSound": "/media/shared/points-lost.wav",
     "audioCueSound": "/media/shared/beep2.wav",
     "introMusic": "/media/shared/sonican-flash-quiz-loop-236356.mp3",
-    "endMusic": null
+    "endMusic": "/media/shared/podium-music.mp3",
+    "podiumFanfare": "/media/shared/fanfare.mp3",
+    "podiumWinnerFanfare": "/media/shared/fanfare-winner.mp3",
+    "podiumIntroSeconds": 2,
+    "podiumFanfareGapSeconds": 0.35,
+    "podiumMusicDelaySeconds": 2,
+    "podiumLeaderboardDelaySeconds": 2,
+    "podiumMusicVolume": 1.0,
+    "podiumFanfareVolume": 1.0
   },
   "gameSetup": {
     "leaderboardCount": 8,
@@ -167,8 +175,20 @@ own media folder; the quiz editor manages those files separately.
     disable it. Music stops when the host starts the quiz countdown.
     Browser autoplay may require clicking **Enable TV sounds** on the TV.
   - `endMusic`: optional local WAV, MP3, OGG or M4A path for the final results,
-    such as `/media/shared/finale.mp3`. Defaults to `null` (disabled). Enable TV sounds in the display
-    browser; playback depends on browser audio permission and format support.
+    configured as `/media/shared/podium-music.mp3`. Set to `null` to disable the
+    background track. Enable TV sounds in the display browser before the quiz.
+  - `podiumFanfare` plays for third and second place; `podiumWinnerFanfare`
+    plays for first. Use local WAV, MP3, OGG or M4A paths, or `null` to disable
+    either effect. Ties share a fanfare and absent ranks are skipped. Restart
+    after changing settings or files so the server measures the new durations.
+  - Podium delays accept 0–60 seconds, including fractions. `podiumIntroSeconds`
+    (2) precedes the first reveal. `podiumFanfareGapSeconds` (0.35) follows each
+    non-winning fanfare before the next reveal. Without a playable fanfare, each
+    non-winning place stays visible for at least two seconds. `podiumMusicDelaySeconds`
+    (2) follows the winner's fanfare, then `podiumLeaderboardDelaySeconds` (2)
+    separates the music start from the full leaderboard.
+  - `podiumMusicVolume` and `podiumFanfareVolume` independently control the
+    background track and both fanfares, from 0 (muted) to 1 (full, default).
 - **gameSetup**: defaults for game settings and question point settings.
   Point defaults are configured in this file and used by the quiz editor; they
   are not editable or saved from Game setup. Existing per-quiz point overrides
@@ -413,7 +433,7 @@ This is manual judging, not automatic answer matching.
   first shows fast-approved correct players together with their points, then wrong
   players together with their deductions. Each nonempty group is divided into pages of up to
   six players, shown for four seconds per page. The configured result sound plays
-  once per judged group. If **Show players with no answer on TV** is enabled,
+  once at the start of each correct or wrong page. If **Show players with no answer on TV** is enabled,
   non-submitters follow in static, silent pages; otherwise they are skipped.
   Long names may be truncated on TV, but remain visible in full to the host.
   Answers themselves stay private.

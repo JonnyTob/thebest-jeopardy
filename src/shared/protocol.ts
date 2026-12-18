@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { podiumDefaults } from './podium.js';
 
 export const avatars = ['fox', 'cat', 'bear', 'panda', 'frog', 'owl'] as const;
 export type AvatarId = typeof avatars[number];
@@ -152,6 +153,10 @@ export const brandingSchema = z.object({
   tagline: z.string().trim().max(160).default('Buzz in. Get booted.'),
 }).strict();
 export type Branding = z.infer<typeof brandingSchema>;
+const podiumSound = localMedia.refine(value => /\.(wav|mp3|ogg|m4a)$/i.test(value),
+  'Podium audio must be a WAV, MP3, OGG or M4A file').nullable();
+const podiumDelay = z.number().min(0).max(60);
+const podiumVolume = z.number().min(0).max(1);
 export const serverSettingsSchema = z.object({
   maxPlayerNameLength: z.number().int().min(1).max(100).default(24),
   requireAdminPasscode: z.boolean().default(true),
@@ -167,7 +172,15 @@ export const serverSettingsSchema = z.object({
   audioCueSound: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Audio cue sound must be a WAV, MP3, OGG or M4A file')
     .nullable().default('/media/shared/beep.mp3'),
   introMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Intro music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
-  endMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'End music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
+  endMusic: podiumSound.default(null),
+  podiumFanfare: podiumSound.default(podiumDefaults.podiumFanfare),
+  podiumWinnerFanfare: podiumSound.default(podiumDefaults.podiumWinnerFanfare),
+  podiumIntroSeconds: podiumDelay.default(podiumDefaults.podiumIntroSeconds),
+  podiumFanfareGapSeconds: podiumDelay.default(podiumDefaults.podiumFanfareGapSeconds),
+  podiumMusicDelaySeconds: podiumDelay.default(podiumDefaults.podiumMusicDelaySeconds),
+  podiumLeaderboardDelaySeconds: podiumDelay.default(podiumDefaults.podiumLeaderboardDelaySeconds),
+  podiumMusicVolume: podiumVolume.default(podiumDefaults.podiumMusicVolume),
+  podiumFanfareVolume: podiumVolume.default(podiumDefaults.podiumFanfareVolume),
 }).strict();
 export type ServerSettings = z.infer<typeof serverSettingsSchema>;
 export const startupRulesSchema = z.object({
@@ -235,6 +248,7 @@ export interface Snapshot {
   /** Synchronized game-finish reveal, elapsed since the server began it. */
   endGameId?: string | null;
   endGameElapsedMs?: number | null;
+  podium?: import('./podium.js').PodiumTimeline;
   questionIndex: number;
   questionCount: number;
   question: PublicQuestion | null;

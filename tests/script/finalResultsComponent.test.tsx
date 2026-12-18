@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GameEngine } from '../../src/server/engine.js';
 import type { Snapshot } from '../../src/shared/protocol.js';
+import { fanfare, podiumTimeline, winnerFanfare } from '../../src/shared/podium.js';
 
 const previousDocument = globalThis.document;
 Object.assign(globalThis, { document: { getElementById: () => ({ textContent: '{}' }) } });
@@ -26,10 +27,26 @@ test('final reveal shows third, second and first in sequence, then all ranks', (
   assert.doesNotMatch(html(4000), /Alice/);
   assert.match(html(6000), /Alice/);
   assert.doesNotMatch(html(6000), /Dave/);
-  assert.match(html(9000), /Final leaderboard/);
-  assert.match(html(9000), /Dave/);
-  assert.match(html(9000), /Eve/);
+  assert.match(html(10000), /Final leaderboard/);
+  assert.match(html(10000), /Dave/);
+  assert.match(html(10000), /Eve/);
   assert.match(render({ ...base, players: players.slice(0, 3), leaderboardIds: players.slice(0, 3).map((p) => p.id), endGameElapsedMs: 2000 }), /Carol/);
+});
+
+test('podium waits for each fanfare plus a gap and skips absent ranks', () => {
+  const durations = { [fanfare]: 3.5, [winnerFanfare]: 5.16 };
+  const podium = podiumTimeline([500, 400, 300], durations);
+  const html = (ms: number) => render({ ...base, podium, endGameElapsedMs: ms });
+  assert.match(html(2000), /Carol/);
+  assert.doesNotMatch(html(5849), /Bob/);
+  assert.match(html(5850), /Bob/);
+  assert.doesNotMatch(html(9699), /Alice/);
+  assert.match(html(9700), /Alice/);
+  assert.equal(podium.musicStartMs, 16860);
+  assert.doesNotMatch(html(18859), /Final leaderboard/);
+  assert.match(html(18860), /Final leaderboard/);
+  assert.deepEqual(podiumTimeline([500, 500, 300], durations).cues.map(c => c.rank), [3, 1]);
+  assert.deepEqual(podiumTimeline([500], durations).cues.map(c => c.rank), [1]);
 });
 
 test('ties share places and empty games remain valid', () => {

@@ -148,7 +148,8 @@ export function useAnimatedState(): Snapshot | null {
 
 export function useAnimatedSnapshot(state: Snapshot | null, receivedAt: number, connected: boolean): Snapshot | null {
   const [now, setNow] = useState(() => performance.now());
-  const endAnimating = state?.phase === 'GAME_FINISHED' && (state.endGameElapsedMs ?? 9000) + Math.max(0, now - receivedAt) < 9000;
+  const endAnimating = state?.phase === 'GAME_FINISHED' && state.endGameElapsedMs != null
+    && state.endGameElapsedMs + Math.max(0, now - receivedAt) < (state.podium?.completeMs ?? 10000);
   useEffect(() => {
     if ((!state?.clockRunning && !state?.displayClockRunning && state?.phase !== 'STARTING' && state?.phase !== 'NEXT_ROUND' && state?.phase !== 'TYPE_BUZZ_INTRO' && !endAnimating && Object.keys(state?.lockoutRemainingMs ?? {}).length === 0) || !connected) return;
     const timer = setInterval(() => setNow(performance.now()), 50);

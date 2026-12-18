@@ -157,13 +157,17 @@ test('host controls, instructions, TV sound and phone status follow the current 
   assert.doesNotMatch(JSON.stringify(view.toJSON()), /PRIVATE ANSWER/);
   await act(async () => { view.update(wrapped(session, createElement(DisplayPage))); });
   const sound = view.root.findByType(CountdownSound);
-  assert.equal(sound.props.reviewResultId, session.state?.reviewGroup?.id);
+  const groupId = session.state?.reviewGroup?.id;
+  assert.equal(sound.props.reviewResultId, `${groupId}:0`);
   assert.equal(sound.props.reviewHoldMs, REVIEW_GROUP_MS);
   assert.equal(sound.props.reviewCorrect, true);
   assert.match(JSON.stringify(view.toJSON()), /GROUP RESULTS/);
   assert.doesNotMatch(JSON.stringify(view.toJSON()), /Type your answer on your phone|PRIVATE ANSWER/);
   advance();
   session = makeSession(game.snapshot(), players[0].id);
+  await act(async () => { view.update(wrapped(session, createElement(DisplayPage))); });
+  assert.equal(sound.props.reviewResultId, `${groupId}:1`);
+  assert.equal(sound.props.reviewCorrect, true);
   await act(async () => { view.update(wrapped(session, createElement(PlayPage))); });
   assert.match(JSON.stringify(view.toJSON()), /Correct \/ \+250 points/);
   advance();

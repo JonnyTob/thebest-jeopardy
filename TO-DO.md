@@ -13,3 +13,4 @@
 * Buzzer sound
 * Test sound effects
 * Deleting numbers in quiz editor leaves 0
+* Implement portable `.kaboot` quiz import and export for USB and other storage. See the [quiz import/export plan](./QUIZ_IMPORT_EXPORT_PLAN.md).

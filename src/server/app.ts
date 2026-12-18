@@ -59,12 +59,15 @@ export async function createApp(options: AppOptions) {
   const mediaDurations = await probeMediaDurations(quiz,
     options.quizMediaRoot ?? bundledMediaRoot,
     options.quizMediaRoot ? '/media/quiz/' : '/media/');
-  const cue = serverSettings.audioCueSound;
-  const audioCueDurationSeconds = cue?.startsWith(sharedPrefix)
-    ? await probeMediaDuration(cue, sharedMediaRoot, sharedPrefix)
-    : await probeMediaDuration(cue, bundledMediaRoot);
+  const probeSound = (sound: string | null) => sound?.startsWith(sharedPrefix)
+    ? probeMediaDuration(sound, sharedMediaRoot, sharedPrefix)
+    : probeMediaDuration(sound, bundledMediaRoot);
+  const audioCueDurationSeconds = await probeSound(serverSettings.audioCueSound);
+  const tracks = [serverSettings.podiumFanfare, serverSettings.podiumWinnerFanfare].filter(sound => sound !== null);
+  const podiumDurations = Object.fromEntries(await Promise.all(tracks.map(async sound =>
+    [sound, await probeSound(sound) ?? 0] as const)));
   const engine = new GameEngine(quiz, undefined, serverSettings, mediaDurations,
-    options.startupRules && startupRulesSchema.parse(options.startupRules), audioCueDurationSeconds ?? 0);
+    options.startupRules && startupRulesSchema.parse(options.startupRules), audioCueDurationSeconds ?? 0, podiumDurations);
   engine.settings = settingsSchema.parse({
     ...engine.settings,
     ...options.gameSetup,

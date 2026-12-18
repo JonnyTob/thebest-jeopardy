@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { REVIEW_RESULT_MS } from '../../shared/game';
+import { currentPodiumCue, type PodiumTimeline } from '../../shared/podium';
 import { advanceCountdownSound, initialCountdownSoundState, type CountdownPhase } from '../countdownSound';
 
 type SoundStatus = 'locked' | 'unlocking' | 'enabled' | 'error';
 
 export function CountdownSound({ sound, id, phase, remaining, connected, receivedAt,
   reviewCorrectSound, reviewWrongSound, reviewResultId = null, reviewRemainingMs = null, reviewCorrect = null,
-  reviewHoldMs = REVIEW_RESULT_MS, introMusic = null, lobby = false, endMusic = null, endGameId = null, endGameElapsedMs = 0 }: {
+  reviewHoldMs = REVIEW_RESULT_MS, introMusic = null, lobby = false, endMusic = null, endGameId = null, endGameElapsedMs = 0,
+  podium, podiumMusicVolume = 1, podiumFanfareVolume = 1 }: {
   sound: string | null; id: string | null; phase: CountdownPhase | null;
   remaining: number | null; connected: boolean; receivedAt: number;
   reviewCorrectSound: string | null; reviewWrongSound: string | null;
@@ -14,8 +16,13 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
   reviewHoldMs?: number;
   introMusic?: string | null; lobby?: boolean;
   endMusic?: string | null; endGameId?: string | null; endGameElapsedMs?: number;
+  podium?: PodiumTimeline;
+  podiumMusicVolume?: number; podiumFanfareVolume?: number;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const placeRef = useRef<HTMLAudioElement>(null);
+  const winnerRef = useRef<HTMLAudioElement>(null);
+  const lastFanfare = useRef<string | null>(null);
   const dedupe = useRef(initialCountdownSoundState);
   const operation = useRef(0);
   const unlocking = useRef(false);
@@ -51,6 +58,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
   }, [sound, reviewCorrectSound, reviewWrongSound, introMusic, endMusic]);
 
   function selectSource(audio: HTMLAudioElement, path: string) {
+    audio.volume = endGameId && path === endMusic ? podiumMusicVolume : 1;
     if (source.current !== path) {
       audio.src = path;
       source.current = path;
@@ -173,9 +181,10 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
     }
   }, [reviewResultId, reviewRemainingMs, reviewCorrect, reviewHoldMs, connected, receivedAt, reviewCorrectSound, reviewWrongSound]);
 
+  const musicElapsedMs = endGameElapsedMs - (podium?.musicStartMs ?? 0);
   useEffect(() => {
     const audio = audioRef.current;
-    if (!connected || !endGameId) {
+    if (!connected || !endGameId || musicElapsedMs < 0) {
       if (playingEnd.current) { audio?.pause(); playingEnd.current = null; }
       return;
     }
@@ -186,7 +195,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       playingReview.current = null;
       selectSource(audio, endMusic);
       audio.playbackRate = 1;
-      audio.currentTime = Math.max(0, endGameElapsedMs / 1000);
+      audio.currentTime = musicElapsedMs / 1000;
       void audio.play().catch(() => {
         if (operation.current !== currentOperation) return;
         playingEnd.current = null; ready.current = false; setStatus('error');
@@ -196,10 +205,40 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       playingEnd.current = null; ready.current = false; setStatus('error');
       setError('End music could not play. Check the audio file and retry.');
     }
-  }, [endGameId, endGameElapsedMs, endMusic, connected, status]);
+  }, [endGameId, musicElapsedMs, endMusic, connected, status]);
+
+  const placeSound = podium?.cues.find(item => item.rank !== 1)?.sound;
+  const winnerSound = podium?.cues.find(item => item.rank === 1)?.sound;
+  const cue = podium && currentPodiumCue(podium, endGameElapsedMs);
+  const cueId = endGameId && cue ? `${endGameId}:${cue.rank}` : null;
+  const freshCue = !!cue && endGameElapsedMs - cue.atMs < 300;
+  useEffect(() => {
+    if (!connected || !cueId || !cue?.sound || !ready.current || lastFanfare.current === cueId) return;
+    const effect = cue.rank === 1 ? winnerRef.current : placeRef.current;
+    if (!effect || !freshCue) return;
+    lastFanfare.current = cueId;
+    effect.volume = podiumFanfareVolume;
+    effect.currentTime = 0;
+    let active = true;
+    void effect.play().catch(() => {
+      if (!active) return;
+      setError('Podium fanfare could not play. Check TV audio permissions.');
+    });
+    return () => {
+      active = false;
+      effect.pause();
+    };
+  }, [connected, cueId, cue?.rank, cue?.sound, status]);
 
   function enable() {
     const audio = audioRef.current;
+    if (connected && endGameId && musicElapsedMs < 0) {
+      // Do not interrupt the fanfares or the silent gap with a preview.
+      ready.current = true;
+      setStatus('enabled');
+      setError('');
+      return;
+    }
     const previewSound = (lobby && introMusic) || (endGameId && endMusic) || sound || reviewCorrectSound || reviewWrongSound || endMusic;
     if (!audio || !previewSound || !connected || (phase !== null && (remaining === null || remaining <= 0))) return;
     const currentOperation = ++operation.current;
@@ -214,7 +253,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       audio.loop = lobby && previewSound === introMusic;
       audio.playbackRate = 1;
       audio.load();
-      if (endGameId && previewSound === endMusic) { playingEnd.current = endGameId; audio.currentTime = Math.max(0, endGameElapsedMs / 1000); }
+      if (endGameId && previewSound === endMusic) { playingEnd.current = endGameId; audio.currentTime = musicElapsedMs / 1000; }
       void audio.play().then(() => {
         if (operation.current !== currentOperation) return;
         unlocking.current = false;
@@ -236,6 +275,8 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
   }
 
   return <div className="countdown-sound">
+    {placeSound && <audio ref={placeRef} src={placeSound} preload="auto" />}
+    {winnerSound && <audio ref={winnerRef} src={winnerSound} preload="auto" />}
     <audio ref={audioRef} preload="auto" onError={() => {
       // An error event queued for an old load must not invalidate a successful retry.
       if (!audioRef.current?.error) return;
@@ -245,7 +286,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       setStatus('error');
       setError('Sound could not load. Check the audio file and retry.');
     }} />
-    {sound || reviewCorrectSound || reviewWrongSound || introMusic || endMusic ? <button type="button" className="small" onClick={enable}
+    {sound || reviewCorrectSound || reviewWrongSound || introMusic || endMusic || placeSound || winnerSound ? <button type="button" className="small" onClick={enable}
       disabled={!connected || status === 'unlocking' || (phase !== null && (remaining === null || remaining <= 0))}>
       {status === 'unlocking' ? 'Enabling TV sounds...' : status === 'enabled' ? 'TV sounds enabled' :
         status === 'error' ? 'Retry TV sounds' : 'Enable TV sounds'}

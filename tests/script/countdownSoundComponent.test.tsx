@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { CountdownSound } from '../../src/client/components/CountdownSound.js';
+import { fanfare, podiumTimeline, winnerFanfare } from '../../src/shared/podium.js';
 import type { CountdownPhase } from '../../src/client/countdownSound.js';
 
 const base = { sound: '/media/shared/countdown-beep.wav', id: null as string | null,
@@ -174,17 +175,17 @@ test('no audio enable button is shown when all three sounds are disabled', async
   await act(async () => { view.unmount(); });
 });
 
-test('four-second group sounds play once per fresh group, not on late or reconnected snapshots', async () => {
+test('four-second review sounds play once per fresh page, not on late or reconnected snapshots', async () => {
   const audio = makeAudio();
   let view!: ReactTestRenderer;
   await act(async () => { view = create(createElement(CountdownSound, base), { createNodeMock: () => audio }); });
   await act(async () => { view.root.findByType('button').props.onClick(); });
-  const group = { ...base, reviewHoldMs: 4000, reviewResultId: 'group-one', reviewRemainingMs: 4000, reviewCorrect: true };
+  const group = { ...base, reviewHoldMs: 4000, reviewResultId: 'correct:0', reviewRemainingMs: 4000, reviewCorrect: true };
   await act(async () => { view.update(createElement(CountdownSound, group)); });
   assert.equal(audio.plays, 2);
   await act(async () => { view.update(createElement(CountdownSound, { ...group, receivedAt: 2, reviewRemainingMs: 3800 })); });
   assert.equal(audio.plays, 2);
-  const wrong = { ...group, receivedAt: 3, reviewResultId: 'group-two', reviewCorrect: false };
+  const wrong = { ...group, receivedAt: 3, reviewResultId: 'wrong:0', reviewCorrect: false };
   await act(async () => { view.update(createElement(CountdownSound, wrong)); });
   assert.equal(audio.plays, 3);
   assert.equal(audio.playbackRate, 0.7);
@@ -199,10 +200,61 @@ test('four-second group sounds play once per fresh group, not on late or reconne
   assert.equal(audio.plays, 3);
   await act(async () => { view.update(createElement(CountdownSound, { ...wrong, receivedAt: 6, reviewResultId: 'late', reviewRemainingMs: 3500 })); });
   assert.equal(audio.plays, 3, 'late group does not use the individual two-second freshness window');
+  for (const page of [{ ...group, reviewResultId: 'correct:1' }, { ...wrong, reviewResultId: 'wrong:1' }]) {
+    const before: number = audio.plays;
+    await act(async () => { view.update(createElement(CountdownSound, { ...page, receivedAt: 7 })); });
+    await act(async () => { view.update(createElement(CountdownSound, { ...page, receivedAt: 8, reviewRemainingMs: 3900 })); });
+    assert.equal(audio.plays, before + 1);
+    assert.equal(audio.playbackRate, page.reviewCorrect ? 1.4 : 0.7);
+  }
   await act(async () => { view.update(createElement(CountdownSound, { ...base, receivedAt: 7, reviewResultId: 'individual', reviewRemainingMs: 2000, reviewCorrect: true })); });
-  assert.equal(audio.plays, 4, 'individual result still plays');
+  assert.equal(audio.plays, 6, 'individual result still plays');
   await act(async () => { view.unmount(); });
 });
+test('podium music waits two seconds after the winner fanfare and resumes at the track offset', async () => {
+  const music = { ...makeAudio(), volume: 1 };
+  const place = { ...makeAudio(), volume: 1 };
+  const winner = { ...makeAudio(), volume: 1 };
+  const podium = podiumTimeline([300, 200, 100], { [fanfare]: 1.776, [winnerFanfare]: 5.16 });
+  const props = { ...base, endMusic: '/media/shared/podium-music.mp3', podiumMusicVolume: 0.4, podiumFanfareVolume: 0.8 };
+  let view!: ReactTestRenderer;
+  await act(async () => { view = create(createElement(CountdownSound, props), {
+    createNodeMock: node => node.props.src === fanfare ? place : node.props.src === winnerFanfare ? winner : music,
+  }); });
+  await act(async () => { view.root.findByType('button').props.onClick(); });
+  const show = async (endGameElapsedMs: number, connected = true) => act(async () => {
+    view.update(createElement(CountdownSound, { ...props, connected, endGameId: 'final', podium, endGameElapsedMs }));
+  });
+  await show(0);
+  assert.notEqual(music.src, props.endMusic);
+  assert.equal(place.plays, 0);
+  await show(2000);
+  await show(2500);
+  assert.equal(place.plays, 1);
+  await show(4126);
+  assert.equal(place.plays, 2);
+  assert.equal(winner.plays, 0);
+  await show(6252);
+  assert.equal(winner.plays, 1);
+  assert.equal(place.volume, 0.8);
+  assert.equal(winner.volume, 0.8);
+  await show(7000, false);
+  await show(7500);
+  assert.equal(winner.plays, 1);
+  await show(13411);
+  assert.equal(music.plays, 1, 'only the initial unlock preview');
+  await show(13412);
+  assert.equal(music.src, props.endMusic);
+  assert.equal(music.volume, 0.4);
+  assert.equal(music.currentTime, 0);
+  await show(15412);
+  assert.equal(music.plays, 2, 'leaderboard does not restart the music');
+  await show(15500, false);
+  await show(15912);
+  assert.equal(music.currentTime, 2.5);
+  await act(async () => view.unmount());
+});
+
 test('end music plays once at game end using the existing enabled TV sound control', async () => {
   const audio = makeAudio();
   const props = { ...base, endMusic: '/media/shared/finale.mp3', endGameId: null as string | null, endGameElapsedMs: 0 };

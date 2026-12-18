@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { io, type Socket } from 'socket.io-client';
 import { createApp } from '../../src/server/app.js';
+import { podiumDefaults } from '../../src/shared/podium.js';
 import { JsonQuizSettingsStorage, loadGlobalSettings, saveShowMissingAnswerGroup } from '../../src/server/settings.js';
 import type { ClientEvents, ServerEvents, Snapshot, Result, HostAction } from '../../src/shared/protocol.js';
 
@@ -529,7 +530,7 @@ test('server nickname and player limits are advertised and enforced, including r
     assert.deepEqual(info.serverSettings, { maxPlayerNameLength: 32, maxPlayers: 1, requireAdminPasscode: true, showMissingAnswerGroup: false, typeBuzzAnnouncementSeconds: 3,
       countdownSound: '/media/shared/countdown-beep.wav',
       reviewCorrectSound: '/media/shared/countdown-beep.wav', reviewWrongSound: '/media/shared/countdown-beep.wav',
-      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null });
+      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null, ...podiumDefaults });
     assert.deepEqual(application.engine.snapshot().serverSettings, info.serverSettings);
     const host = await connect({ role: 'host', passcode: 'test-host-passcode' });
     const alice = await connect({ role: 'player' });

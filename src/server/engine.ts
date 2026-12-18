@@ -4,6 +4,7 @@ import { buzzerPointsAt, typedScore, wrongAnswerPenalty, rankPlayers, START_COUN
 import { serverSettingsSchema, type HostCommand, type JoinRequest, type Phase, type Player, type Quiz, type ScoreEvent, type Settings, type Snapshot, type ServerSettings, type TypedReview, type StartupRules, type StartupStep, type WifiInfo } from '../shared/protocol.js';
 import { defaultStartupRules } from '../shared/startup.js';
 import { audioLoopSegment, playbackEnd } from '../shared/playback.js';
+import { podiumTimeline } from '../shared/podium.js';
 
 export class GameError extends Error {}
 
@@ -72,7 +73,8 @@ export class GameEngine {
     readonly serverSettings: ServerSettings = serverSettingsSchema.parse({}),
     private mediaDurations: Readonly<Record<string, number>> = {},
     private readonly startupRules: StartupRules = defaultStartupRules,
-    private readonly audioCueDurationSeconds = 0) {
+    private readonly audioCueDurationSeconds = 0,
+    private readonly podiumDurations: Record<string, number> = {}) {
     this.settings = { title: quiz.title, leaderboardCount: 8, startPoints: 500,
       minimumPoints: 100, dropPoints: 100, dropEverySeconds: 5, pointDecayDelaySeconds: 5, questionTimerSeconds: 30,
       lockoutSeconds: 0, maxAnswerLength: 100 };
@@ -704,6 +706,8 @@ export class GameEngine {
         : Math.max(0, this.serverSettings.typeBuzzAnnouncementSeconds * 1000 - (now - this.typeBuzzIntroAt)),
       countdownId: this.countdownId,
       endGameId: this.clue.phase === 'GAME_FINISHED' ? this.endGameId : null,
+      ...(this.clue.phase === 'GAME_FINISHED' ? { podium: podiumTimeline(
+        this.leaderboardIds.slice(0, 3).map(id => this.players.get(id)!.score), this.podiumDurations, this.serverSettings) } : {}),
       endGameElapsedMs: this.clue.phase === 'GAME_FINISHED' && this.endGameAt !== null ? Math.max(0, now - this.endGameAt) : null,
       serverSettings: { ...this.serverSettings },
       coverImage: this.quiz.coverImage ?? null,

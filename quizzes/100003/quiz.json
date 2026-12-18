@@ -27,7 +27,8 @@
       },
       "timerSeconds": 20,
       "media": "media/superman-clue.svg",
-      "answer": "Superman"
+      "answer": "Superman",
+      "enabled": false
     },
     {
       "id": "09b789cb-0bb5-4801-8ea1-f3d2a439e9cc",
@@ -104,7 +105,8 @@
         "loop": {
           "increaseSeconds": 0
         }
-      }
+      },
+      "enabled": false
     },
     {
       "id": "d7d8ae8e-d7cc-4a81-a83b-472e2906e019",
@@ -114,7 +116,8 @@
       "fixedPoints": 250,
       "timerSeconds": 12,
       "media": "media/italy-clue.svg",
-      "answer": "Italie"
+      "answer": "Italie",
+      "enabled": false
     }
   ]
 }

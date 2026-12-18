@@ -12,7 +12,15 @@
     "reviewWrongSound": "/media/shared/points-lost.wav",
     "audioCueSound": "/media/shared/beep2.wav",
     "introMusic": "/media/shared/sonican-flash-quiz-loop-236356.mp3",
-    "endMusic": null
+    "endMusic": "/media/shared/podium-music.mp3",
+    "podiumFanfare": "/media/shared/fanfare.mp3",
+    "podiumWinnerFanfare": "/media/shared/fanfare-winner.mp3",
+    "podiumIntroSeconds": 2,
+    "podiumFanfareGapSeconds": 0.35,
+    "podiumMusicDelaySeconds": 2,
+    "podiumLeaderboardDelaySeconds": 2,
+    "podiumMusicVolume": 1.0,
+    "podiumFanfareVolume": 1.0
   },
   "branding": {
     "name": "Kaboot",
