@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { loadGlobalSettings } from '../../src/server/settings.js';
 import type { ClientEvents, ServerEvents, Snapshot } from '../../src/shared/protocol.js';
 
 const execFileAsync = promisify(execFile);
-const defaultSound = '/media/sounds/countdown-beep.wav';
+const defaultSound = '/media/shared/countdown-beep.wav';
 const storage = { load: async () => ({ id: 100001, title: 'Sound quiz',
   questions: [{ id: 'one', type: 'text' as const, question: 'Clue', answer: 'Answer' }] }) };
 
@@ -90,14 +90,16 @@ test('configured countdown sounds, including disabled, reach API and snapshots',
   }
 });
 
-test('production build copies and serves the configured default WAV intact', async () => {
+test('production serves the default WAV intact from shared-media after the build', async () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-sound-production-'));
   try {
     const output = path.join(directory, 'dist', 'client');
     await execFileAsync(process.execPath, [path.resolve('node_modules/vite/bin/vite.js'), 'build', '--outDir', output],
       { cwd: process.cwd(), timeout: 60000 });
-    const source = readFileSync(path.resolve('src/public', defaultSound.slice(1)));
-    assert.deepEqual(readFileSync(path.join(output, defaultSound.slice(1))), source);
+    const file = path.join('shared-media', path.basename(defaultSound));
+    const source = readFileSync(file);
+    mkdirSync(path.join(directory, 'shared-media'));
+    writeFileSync(path.join(directory, file), source);
     // Production resolves dist/client from cwd; isolate that cwd in a child process.
     const script = `
       import { createApp } from ${JSON.stringify(pathToFileURL(path.resolve('src/server/app.ts')).href)};

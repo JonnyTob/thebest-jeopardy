@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { buzzerPointsAt, wrongBuzzPenalty, rankPlayers, START_COUNTDOWN_MS, NEXT_ROUND_MS, REVIEW_RESULT_MS, REVIEW_GROUP_MS, REVIEW_GROUP_PAGE_SIZE, BUZZ_RESULT_MS, BUZZ_CORRECT_ANSWER_MS } from '../shared/game.js';
+import { buzzerPointsAt, typedScore, wrongAnswerPenalty, rankPlayers, START_COUNTDOWN_MS, NEXT_ROUND_MS, REVIEW_RESULT_MS, REVIEW_GROUP_MS, REVIEW_GROUP_PAGE_SIZE, BUZZ_RESULT_MS, BUZZ_CORRECT_ANSWER_MS } from '../shared/game.js';
 import { serverSettingsSchema, type HostCommand, type JoinRequest, type Phase, type Player, type Quiz, type ScoreEvent, type Settings, type Snapshot, type ServerSettings, type TypedReview, type StartupRules, type StartupStep, type WifiInfo } from '../shared/protocol.js';
 import { defaultStartupRules } from '../shared/startup.js';
 import { audioLoopSegment, playbackEnd } from '../shared/playback.js';
@@ -18,6 +18,7 @@ interface ClueState {
   activePlayerId: string | null;
   pointsAtBuzz: number | null;
   mediaOffsetSeconds: number;
+  tilesRevealed?: boolean;
   mediaVersion: number;
   questionInstanceId: string | null;
   submissions: TypedReview[];
@@ -227,11 +228,8 @@ export class GameEngine {
   /** Null means an audio/video endpoint could not be determined. */
   private remainingPlaybackMs(): number | null {
     const question = this.quiz.questions[this.clue.questionIndex];
-    const position = Math.max(0, this.clue.elapsedMs / 1000 + this.clue.mediaOffsetSeconds);
-    if (question?.type === 'image' && question.reveal?.effect === 'tiles') {
-      return Math.max(0, (question.reveal.durationSeconds - position) * 1000);
-    }
     if (question?.type !== 'audio' && question?.type !== 'video') return 0;
+    const position = Math.max(0, this.clue.elapsedMs / 1000 + this.clue.mediaOffsetSeconds);
     const duration = question.media ? this.mediaDurations[question.media] : undefined;
     const natural = duration !== undefined && Number.isFinite(duration) && duration > 0 ? duration : Infinity;
     if (question.type === 'audio' && question.playback?.loop) {
@@ -421,7 +419,7 @@ export class GameEngine {
     this.require(player, 'Review player not found.');
     const points = entry.points ?? this.quiz.questions[this.clue.questionIndex].fixedPoints;
     this.require(points !== undefined, 'Question points are missing.');
-    this.saveScore(player, correct ? points : 0, `${player.name}: ${correct ? 'correct' : 'wrong'}`);
+    this.saveScore(player, typedScore(points, correct), `${player.name}: ${correct ? 'correct' : 'wrong'}`);
     entry.correct = correct;
   }
 
@@ -434,14 +432,17 @@ export class GameEngine {
 
   private startReviewGroup(outcome: 'correct' | 'wrong' | 'missing'): boolean {
     if (outcome === 'missing' && !this.serverSettings.showMissingAnswerGroup) return false;
-    const playerIds = this.clue.reviewQueue.filter((entry) => outcome === 'missing'
-      ? entry.answer === null : entry.answer !== null && entry.correct === (outcome === 'correct'))
-      .map((entry) => entry.playerId);
-    if (!playerIds.length) return false;
+    const correct = outcome === 'correct';
+    const entries = this.clue.reviewQueue.filter((entry) => outcome === 'missing'
+      ? entry.answer === null : entry.answer !== null && entry.correct === correct);
+    if (!entries.length) return false;
+    const question = this.quiz.questions[this.clue.questionIndex];
+    const perPlayer = outcome !== 'missing' && question.mode === 'typed' && question.pointMode === 'decay';
     this.clue.phase = 'REVIEW_GROUP';
-    this.reviewGroup = { id: randomUUID(), outcome, playerIds, pageIndex: 0,
-      points: outcome === 'correct' ? this.quiz.questions[this.clue.questionIndex].fixedPoints ?? 0 : 0,
-      ...(outcome !== 'missing' && this.quiz.questions[this.clue.questionIndex].mode === 'typed' && this.quiz.questions[this.clue.questionIndex].pointMode === 'decay' ? { pointsByPlayer: Object.fromEntries(this.clue.reviewQueue.filter((entry) => playerIds.includes(entry.playerId)).map((entry) => [entry.playerId, outcome === 'correct' ? entry.points ?? 0 : 0])) } : {}), at: this.now() };
+    this.reviewGroup = { id: randomUUID(), outcome, playerIds: entries.map(entry => entry.playerId), pageIndex: 0,
+      points: outcome === 'missing' || question.fixedPoints === undefined ? 0 : typedScore(question.fixedPoints, correct),
+      ...(perPlayer ? { pointsByPlayer: Object.fromEntries(entries.map(entry =>
+        [entry.playerId, typedScore(entry.points!, correct)])) } : {}), at: this.now() };
     return true;
   }
 
@@ -606,10 +607,14 @@ export class GameEngine {
           'No player is currently answering.');
         const player = this.players.get(this.clue.activePlayerId);
         this.require(player, 'Answering player not found.');
-        const delta = action.correct ? this.clue.pointsAtBuzz : -wrongBuzzPenalty(this.clue.pointsAtBuzz);
+        const delta = action.correct ? this.clue.pointsAtBuzz : -wrongAnswerPenalty(this.clue.pointsAtBuzz);
         this.saveScore(player, delta,
           `${player.name}: ${action.correct ? 'correct' : 'wrong'}`);
-        if (action.correct && this.quiz.questions[this.clue.questionIndex]?.mode === 'type-and-buzz') {
+        const question = this.quiz.questions[this.clue.questionIndex];
+        if (action.correct && question.type === 'image' && question.reveal?.effect === 'tiles') {
+          this.clue.tilesRevealed = true;
+        }
+        if (action.correct && question.mode === 'type-and-buzz') {
           this.clue.reviewQueue = this.clue.reviewQueue.filter((entry) => entry.playerId !== player.id);
         }
         const at = this.now();
@@ -721,7 +726,7 @@ export class GameEngine {
       displayClockRunning: this.clue.startedAt !== null || (this.mediaFinishAt !== null && (finishRemaining === null || finishRemaining > 0)),
       mediaFinishRemainingMs: finishRemaining,
       mediaFinishNeedsSkip: this.clue.phase === 'MEDIA_FINISH' && this.mediaFinishDurationMs === null,
-      revealProgress: Math.min(1, Math.max(0, displayElapsed / 1000 + this.clue.mediaOffsetSeconds) / (question?.reveal?.durationSeconds ?? 20)),
+      revealProgress: this.clue.tilesRevealed ? 1 : Math.min(1, Math.max(0, displayElapsed / 1000 + this.clue.mediaOffsetSeconds) / (question?.reveal?.durationSeconds ?? 20)),
       mediaPositionSeconds: (question?.playback?.startSeconds ?? 0) + Math.max(0, displayElapsed / 1000 + this.clue.mediaOffsetSeconds),
       mediaDurationSeconds: question?.media ? this.mediaDurations[question.media] ?? null : null,
       mediaVersion: this.clue.mediaVersion,

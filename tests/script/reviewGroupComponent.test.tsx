@@ -119,7 +119,7 @@ test('group cards show only current players and per-player points while video st
   assert.match(effect().props.className, /review-result-wrong/);
   assert.match(effect().findAllByType('span')[0].props.style.animationDelay, /-3300ms/);
   assert.equal(group().findAllByType('li').length, 3);
-  assert.ok(group().findAllByType('li').every((card) => card.findByType('span').children.join('') === '+0'));
+  assert.ok(group().findAllByType('li').every((card) => card.findByType('span').children.join('') === '-125'));
   html = JSON.stringify(view.toJSON());
   assert.doesNotMatch(html, /PRIVATE ANSWER|Player 0|Player 11/);
   advance();
@@ -169,7 +169,7 @@ test('host controls, instructions, TV sound and phone status follow the current 
   advance();
   session = makeSession(game.snapshot(), players[8].id);
   await act(async () => { view.update(wrapped(session, createElement(PlayPage))); });
-  assert.match(JSON.stringify(view.toJSON()), /Wrong \/ \+0 points/);
+  assert.match(JSON.stringify(view.toJSON()), /Wrong \/ -125 points/);
   session = makeSession(game.snapshot(), players[11].id);
   await act(async () => { view.update(wrapped(session, createElement(PlayPage))); });
   assert.match(JSON.stringify(view.toJSON()), /previously judged answers/);

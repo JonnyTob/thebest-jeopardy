@@ -53,11 +53,16 @@ export async function createApp(options: AppOptions) {
   const library = options.storage instanceof ArchiveQuizStorage ? new QuizLibrary(path.dirname(path.dirname(options.storage.file))) : null;
   const serverSettings = serverSettingsSchema.parse(options.serverSettings ?? {});
   const joinSchema = createJoinSchema(serverSettings.maxPlayerNameLength);
-  const sharedMediaRoot = path.resolve(options.production ? 'dist/client/media' : 'src/public/media');
+  const bundledMediaRoot = path.resolve(options.production ? 'dist/client/media' : 'src/public/media');
+  const sharedMediaRoot = path.resolve('shared-media');
+  const sharedPrefix = '/media/shared/';
   const mediaDurations = await probeMediaDurations(quiz,
-    options.quizMediaRoot ?? sharedMediaRoot,
+    options.quizMediaRoot ?? bundledMediaRoot,
     options.quizMediaRoot ? '/media/quiz/' : '/media/');
-  const audioCueDurationSeconds = await probeMediaDuration(serverSettings.audioCueSound, sharedMediaRoot);
+  const cue = serverSettings.audioCueSound;
+  const audioCueDurationSeconds = cue?.startsWith(sharedPrefix)
+    ? await probeMediaDuration(cue, sharedMediaRoot, sharedPrefix)
+    : await probeMediaDuration(cue, bundledMediaRoot);
   const engine = new GameEngine(quiz, undefined, serverSettings, mediaDurations,
     options.startupRules && startupRulesSchema.parse(options.startupRules), audioCueDurationSeconds ?? 0);
   engine.settings = settingsSchema.parse({
@@ -113,8 +118,7 @@ export async function createApp(options: AppOptions) {
       editorRoutes(library.storage(id), () => engine.quiz, options.passcode, serverSettings.requireAdminPasscode, actions, editorFailures)(req, res, next);
     });
   }
-  if (options.quizMediaRoot) {
-    const initialMediaRoot = await realpath(options.quizMediaRoot);
+  {
     const serveMedia = (getRoot: (req: express.Request) => string | null): express.RequestHandler => async (req, res, next) => {
       try {
         const requestedRoot = getRoot(req);
@@ -129,9 +133,13 @@ export async function createApp(options: AppOptions) {
           setHeaders: (response) => response.setHeader('Cache-Control', 'no-store') })(req, res, next);
       } catch { res.sendStatus(404); }
     };
-    app.use('/media/quiz', serveMedia(() => activeStorage instanceof ArchiveQuizStorage ? activeStorage.mediaRoot : initialMediaRoot));
-    if (library) app.use('/media/archive/:id', serveMedia((req) => /^[1-9]\d*$/.test(req.params.id) && Number.isSafeInteger(Number(req.params.id))
-      ? library.storage(Number(req.params.id)).mediaRoot : null));
+    app.use(sharedPrefix, serveMedia(() => sharedMediaRoot));
+    if (options.quizMediaRoot) {
+      const initialMediaRoot = await realpath(options.quizMediaRoot);
+      app.use('/media/quiz', serveMedia(() => activeStorage instanceof ArchiveQuizStorage ? activeStorage.mediaRoot : initialMediaRoot));
+      if (library) app.use('/media/archive/:id', serveMedia((req) => /^[1-9]\d*$/.test(req.params.id) && Number.isSafeInteger(Number(req.params.id))
+        ? library.storage(Number(req.params.id)).mediaRoot : null));
+    }
   }
   const httpServer = createServer(app);
   let selectedJoinUrl: string | null = null;
@@ -306,7 +314,7 @@ export async function createApp(options: AppOptions) {
             ...settingsStorage?.load(updatedQuiz.id),
           });
           updatedDurations = await probeMediaDurations(updatedQuiz,
-            activeStorage instanceof ArchiveQuizStorage ? activeStorage.mediaRoot : options.quizMediaRoot ?? path.resolve(options.production ? 'dist/client/media' : 'src/public/media'),
+            activeStorage instanceof ArchiveQuizStorage ? activeStorage.mediaRoot : options.quizMediaRoot ?? bundledMediaRoot,
             options.quizMediaRoot ? '/media/quiz/' : '/media/');
         }
         const previousRevision = engine.revision;

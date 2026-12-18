@@ -5,9 +5,9 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { CountdownSound } from '../../src/client/components/CountdownSound.js';
 import type { CountdownPhase } from '../../src/client/countdownSound.js';
 
-const base = { sound: '/media/sounds/countdown-beep.wav', id: null as string | null,
-  reviewCorrectSound: '/media/sounds/countdown-beep.wav' as string | null,
-  reviewWrongSound: '/media/sounds/countdown-beep.wav' as string | null,
+const base = { sound: '/media/shared/countdown-beep.wav', id: null as string | null,
+  reviewCorrectSound: '/media/shared/countdown-beep.wav' as string | null,
+  reviewWrongSound: '/media/shared/countdown-beep.wav' as string | null,
   phase: null as CountdownPhase | null, remaining: null as number | null, connected: true, receivedAt: 1 };
 
 function makeAudio() {
@@ -20,7 +20,7 @@ function makeAudio() {
 
 test('intro music loops in the lobby and stops before the start countdown', async () => {
   const audio = makeAudio();
-  const introMusic = '/media/sounds/sonican-flash-quiz-loop-236356.mp3';
+  const introMusic = '/media/shared/sonican-flash-quiz-loop-236356.mp3';
   const lobby = { ...base, sound: null, reviewCorrectSound: null, reviewWrongSound: null, introMusic, lobby: true };
   let view!: ReactTestRenderer;
   await act(async () => { view = create(createElement(CountdownSound, lobby), { createNodeMock: () => audio }); });
@@ -128,7 +128,7 @@ test('review placeholder effects play once at distinct pitches and never replay 
 test('review sounds use independent files and work with the countdown disabled', async () => {
   const audio = makeAudio();
   let view!: ReactTestRenderer;
-  const settings = { ...base, sound: null, reviewCorrectSound: '/media/sounds/win.wav', reviewWrongSound: '/media/sounds/lose.wav' };
+  const settings = { ...base, sound: null, reviewCorrectSound: '/media/shared/win.wav', reviewWrongSound: '/media/shared/lose.wav' };
   await act(async () => { view = create(createElement(CountdownSound, settings), { createNodeMock: () => audio }); });
   await act(async () => { view.root.findByType('button').props.onClick(); });
   assert.equal(audio.src, settings.reviewCorrectSound);
@@ -205,7 +205,7 @@ test('four-second group sounds play once per fresh group, not on late or reconne
 });
 test('end music plays once at game end using the existing enabled TV sound control', async () => {
   const audio = makeAudio();
-  const props = { ...base, endMusic: '/media/sounds/finale.mp3', endGameId: null as string | null, endGameElapsedMs: 0 };
+  const props = { ...base, endMusic: '/media/shared/finale.mp3', endGameId: null as string | null, endGameElapsedMs: 0 };
   let view!: ReactTestRenderer;
   await act(async () => { view = create(createElement(CountdownSound, props), { createNodeMock: () => audio }); });
   await act(async () => { view.root.findByType('button').props.onClick(); });

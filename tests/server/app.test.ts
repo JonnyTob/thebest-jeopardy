@@ -10,6 +10,27 @@ import { createApp } from '../../src/server/app.js';
 import { JsonQuizSettingsStorage, loadGlobalSettings, saveShowMissingAnswerGroup } from '../../src/server/settings.js';
 import type { ClientEvents, ServerEvents, Snapshot, Result, HostAction } from '../../src/shared/protocol.js';
 
+test('shared media is served directly from disk without a client build or quiz media folder', async (t) => {
+  const filename = `podium-${randomUUID()}.mp3`;
+  const file = path.resolve('shared-media', filename);
+  t.after(() => rmSync(file, { force: true }));
+  const application = await createApp({
+    storage: { load: async () => ({ id: 1, title: 'Quiz', questions: [
+      { id: 'one', type: 'text', mode: 'buzzer', question: 'Clue', answer: 'Answer' },
+    ] }) }, passcode: 'test-host-passcode', serveClient: false, production: true,
+  });
+  t.after(() => application.close());
+  await new Promise<void>((resolve) => application.httpServer.listen(0, '127.0.0.1', resolve));
+  const address = application.httpServer.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}/media/shared/${filename}`;
+  assert.equal((await fetch(url)).status, 404);
+  writeFileSync(file, 'shared track');
+  const response = await fetch(url);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'shared track');
+});
+
 test('host saves the global missing-answer switch and it survives another quiz and restart', async () => {
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-global-review-'));
   const file = path.join(directory, 'settings.json');
@@ -460,7 +481,7 @@ test('mixed review groups broadcast only the current group and retain private ho
     assert.notEqual(wrong.reviewGroup?.id, first.reviewGroup?.id);
     assert.deepEqual(wrong.reviewGroup?.playerIds, [bob.playerId]);
     assert.equal(wrong.reviewGroup?.remainingMs, 4000);
-    assert.equal(wrong.reviewGroup?.points, 0);
+    assert.equal(wrong.reviewGroup?.points, -125);
     assert.doesNotMatch(JSON.stringify(wrong), /PRIVATE|SECRET|FUTURE/);
     const missingBroadcast = waitFor(display, (snapshot) => snapshot.reviewGroup?.outcome === 'missing');
     time = 19000; const missing = await missingBroadcast;
@@ -506,9 +527,9 @@ test('server nickname and player limits are advertised and enforced, including r
     };
     const info = await (await fetch(`${url}/api/info`)).json();
     assert.deepEqual(info.serverSettings, { maxPlayerNameLength: 32, maxPlayers: 1, requireAdminPasscode: true, showMissingAnswerGroup: false, typeBuzzAnnouncementSeconds: 3,
-      countdownSound: '/media/sounds/countdown-beep.wav',
-      reviewCorrectSound: '/media/sounds/countdown-beep.wav', reviewWrongSound: '/media/sounds/countdown-beep.wav',
-      audioCueSound: '/media/sounds/beep.mp3', introMusic: null, endMusic: null });
+      countdownSound: '/media/shared/countdown-beep.wav',
+      reviewCorrectSound: '/media/shared/countdown-beep.wav', reviewWrongSound: '/media/shared/countdown-beep.wav',
+      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null });
     assert.deepEqual(application.engine.snapshot().serverSettings, info.serverSettings);
     const host = await connect({ role: 'host', passcode: 'test-host-passcode' });
     const alice = await connect({ role: 'player' });
@@ -842,12 +863,12 @@ test('development serves all pages, modules and public media without exposing se
       await response.text();
     }
     const soundPath = application.engine.snapshot().serverSettings.countdownSound;
-    assert.equal(soundPath, '/media/sounds/countdown-beep.wav');
+    assert.equal(soundPath, '/media/shared/countdown-beep.wav');
     const sound = await fetch(base + soundPath);
     assert.equal(sound.status, 200);
     assert.match(sound.headers.get('content-type') ?? '', /audio\/(wav|wave|x-wav)/i);
     const bytes = Buffer.from(await sound.arrayBuffer());
-    assert.deepEqual(bytes, readFileSync(path.resolve('src/public', soundPath.slice(1))));
+    assert.deepEqual(bytes, readFileSync(path.resolve('shared-media', path.basename(soundPath))));
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
     assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
     for (const file of ['src/server/index.ts', 'settings.json']) {

@@ -91,11 +91,37 @@ function setup(question: Question, durations: Record<string, number> = {}, last 
   return { game, player, send, advance };
 }
 
-test('correct answer pauses video, audio and tile reveal for three seconds, then resumes to the endpoint', () => {
+test('a correct buzz reveals every tile immediately and undo restores the frozen image', () => {
+  const { game, player, send, advance } = setup(image);
+  advance(1000);
+  game.buzz(player.id);
+  assert.equal(game.snapshot().revealProgress, 0.1);
+  send({ type: 'judge', correct: true });
+  assert.equal(game.snapshot().revealProgress, 1);
+  assert.equal(game.snapshot().clueElapsedMs, 1000);
+  send({ type: 'undo' });
+  assert.equal(game.snapshot().revealProgress, 0.1);
+  send({ type: 'judge', correct: false });
+  assert.equal(game.snapshot().revealProgress, 0.1);
+});
+
+test('type + buzz goes directly to typed review with the full picture', () => {
+  const { game, player, send, advance } = setup({ ...image, mode: 'type-and-buzz', typingSeconds: 10, fixedPoints: 100, buzzPoints: 500 });
+  advance(START_COUNTDOWN_MS); game.tick();
+  game.submitAnswer(player.id, game.snapshot().questionInstanceId!, 'Guess');
+  game.buzz(player.id);
+  send({ type: 'judge', correct: true });
+  assert.equal(game.snapshot().revealProgress, 1);
+  advance(BUZZ_CORRECT_ANSWER_MS); game.tick();
+  assert.equal(game.snapshot().phase, 'QUESTION_CLOSED');
+  assert.equal(game.snapshot().revealProgress, 1);
+});
+
+test('only video and audio resume after the three-second correct result', () => {
   for (const [question, durations, remaining] of [
     [audio, { '/media/a.mp3': 8 }, 7000],
     [{ ...audio, type: 'video' as const }, { '/media/a.mp3': 8 }, 7000],
-    [image, {}, 9000],
+    [image, {}, 0],
     [{ ...audio, type: 'text' as const }, {}, 0],
   ] as const) {
     const s = setup(question, durations);

@@ -159,13 +159,13 @@ export const serverSettingsSchema = z.object({
   showMissingAnswerGroup: z.boolean().default(false),
   typeBuzzAnnouncementSeconds: z.number().int().min(1).max(60).default(3),
   countdownSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Countdown sound must be a WAV file')
-    .nullable().default('/media/sounds/countdown-beep.wav'),
+    .nullable().default('/media/shared/countdown-beep.wav'),
   reviewCorrectSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Review correct sound must be a WAV file')
-    .nullable().default('/media/sounds/countdown-beep.wav'),
+    .nullable().default('/media/shared/countdown-beep.wav'),
   reviewWrongSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Review wrong sound must be a WAV file')
-    .nullable().default('/media/sounds/countdown-beep.wav'),
+    .nullable().default('/media/shared/countdown-beep.wav'),
   audioCueSound: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Audio cue sound must be a WAV, MP3, OGG or M4A file')
-    .nullable().default('/media/sounds/beep.mp3'),
+    .nullable().default('/media/shared/beep.mp3'),
   introMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Intro music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
   endMusic: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'End music must be a WAV, MP3, OGG or M4A file').nullable().default(null),
 }).strict();

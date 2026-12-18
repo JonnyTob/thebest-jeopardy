@@ -51,7 +51,7 @@ test('TV review overlays the current player without replacing text or media clue
     assert.match(html, type === 'text' ? /Visible text clue/ : new RegExp(`/media/clue\\.${type === 'image' ? 'png' : type === 'video' ? 'mp4' : 'mp3'}`));
     send({ type: 'judgeReview', correct: false });
     html = renderToStaticMarkup(createElement(QuestionClue, { state: game.snapshot() }));
-    assert.match(html, /Wrong \/ \+0/);
+    assert.match(html, /Wrong \/ -125/);
     assert.match(html, /review-result-wrong/);
     time += REVIEW_RESULT_MS;
     game.tick();

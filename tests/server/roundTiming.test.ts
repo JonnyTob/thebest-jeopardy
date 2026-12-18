@@ -508,7 +508,7 @@ test('undo cancels automatic transitions, restores final rulings and rearms a fr
             assert.ok(game.snapshot().countdownId);
             assert.notEqual(game.snapshot().countdownId, firstCountdownId);
           }
-          assert.equal(player!.score, correct ? 250 : 0);
+          assert.equal(player!.score, correct ? 250 : -125);
           assert.equal(game.snapshot(true).scoreEvents.length, 1);
         });
       }

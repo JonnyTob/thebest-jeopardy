@@ -75,7 +75,7 @@ test('groups reveal only current judged players, then unjudged individuals, with
   assert.equal(game.snapshot().reviewGroup?.remainingMs, 0);
   game.tick();
   const second = game.snapshot();
-  assert.deepEqual(second.reviewGroup, { id: second.reviewGroup!.id, outcome: 'wrong', playerIds: [bob.id], points: 0, pageIndex: 0, pageCount: 1, remainingMs: 4000 });
+  assert.deepEqual(second.reviewGroup, { id: second.reviewGroup!.id, outcome: 'wrong', playerIds: [bob.id], points: -125, pageIndex: 0, pageCount: 1, remainingMs: 4000 });
   assert.notEqual(second.reviewGroup?.id, group.id);
   assert.equal(second.review, null);
   assert.equal(second.clueElapsedMs, first.clueElapsedMs);
@@ -97,7 +97,7 @@ test('groups reveal only current judged players, then unjudged individuals, with
   send({ type: 'judgeReview', correct: false }); advance(REVIEW_RESULT_MS); game.tick();
   assert.equal(game.snapshot().phase, 'NEXT_ROUND');
   assert.equal(game.snapshot().reviewGroup, null);
-  assert.deepEqual(playersScores(game), [250, 0, 250, 0, 0]);
+  assert.deepEqual(playersScores(game), [250, -125, 250, -125, 0]);
   assert.equal(game.snapshot(true).scoreEvents.length, 4);
   advance(NEXT_ROUND_MS); game.tick();
   assert.equal(game.snapshot().reviewGroup, null);
@@ -139,7 +139,7 @@ test('all outcomes paginate in stable groups and keep personal results across pa
     time += REVIEW_GROUP_MS; game.tick();
   }
   assert.equal(game.snapshot().phase, 'NEXT_ROUND');
-  assert.deepEqual(playersScores(game), [...Array(7).fill(250), ...Array(14).fill(0)]);
+  assert.deepEqual(playersScores(game), [...Array(7).fill(250), ...Array(7).fill(-125), ...Array(7).fill(0)]);
   assert.equal(game.snapshot(true).scoreEvents.length, 14);
 });
 
@@ -250,6 +250,29 @@ test('all missing answers form one four-second group without score events, inclu
   assert.equal(game.snapshot().phase, 'NEXT_ROUND');
   assert.equal(game.snapshot(true).scoreEvents.length, 0);
   assert.deepEqual(playersScores(game), [0, 0, 0]);
+});
+
+test('wrong typed answers lose half the captured value rounded up; blank answers cost nothing', () => {
+  let time = 0;
+  const game = new GameEngine(quizSchema.parse({ id: 1, title: 'Quiz', questions: [{
+    id: 'decay', type: 'text', mode: 'typed', pointMode: 'decay', question: 'Clue', answer: 'Answer',
+    pointDecay: { startPoints: 501, minimumPoints: 100, dropPoints: 100, dropEverySeconds: 5, pointDecayDelaySeconds: 0 },
+  }] }), () => time);
+  const alice = game.join({ name: 'Alice', avatarId: 'fox' });
+  const bob = game.join({ name: 'Bob', avatarId: 'cat' });
+  const carol = game.join({ name: 'Carol', avatarId: 'owl' });
+  const send = (action: HostAction) => game.command({ id: randomUUID(), revision: game.revision, action });
+  send({ type: 'start' }); time += START_COUNTDOWN_MS; game.tick();
+  const instance = game.snapshot().questionInstanceId!;
+  game.submitAnswer(alice.id, instance, 'first');
+  time += 5000;
+  game.submitAnswer(bob.id, instance, 'second');
+  assert.throws(() => game.submitAnswer(carol.id, instance, '   '), /Enter an answer/);
+  send({ type: 'close' });
+  for (const player of [alice, bob]) send({ type: 'judgeSubmission', playerId: player.id, correct: false });
+  send({ type: 'startReview' });
+  assert.deepEqual(game.snapshot().reviewGroup?.pointsByPlayer, { [alice.id]: -251, [bob.id]: -201 });
+  assert.deepEqual(playersScores(game), [-251, -201, 0]);
 });
 
 test('typed decaying points are captured per submission and shown in fast review', () => {

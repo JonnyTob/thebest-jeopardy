@@ -235,7 +235,7 @@ test('an audio cue plays before the clue without shortening a delayed start', as
   Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
   const clue = { ...makeMedia(), duration: 27 };
   const cue = makeMedia();
-  const state: Snapshot = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: '/media/sounds/beep.mp3' },
+  const state: Snapshot = { ...base, serverSettings: { ...base.serverSettings, audioCueSound: '/media/shared/beep.mp3' },
     phase: 'QUESTION_OPEN', clockRunning: true, displayClockRunning: true, mediaPositionSeconds: 15, mediaDurationSeconds: 27,
     question: { ...base.question!, type: 'audio', visualizer: { enabled: false, style: 'spectrum' },
       playback: { startSeconds: 15, durationSeconds: 8, loop: { increaseSeconds: 2 } } } };

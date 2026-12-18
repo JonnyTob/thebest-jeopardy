@@ -158,7 +158,7 @@ export function CountdownSound({ sound, id, phase, remaining, connected, receive
       playingReview.current = reviewResultId;
       selectSource(audio, reviewSound);
       // The bundled beep is a temporary stand-in; custom sounds play at their original speed.
-      audio.playbackRate = reviewSound === '/media/sounds/countdown-beep.wav' ? (reviewCorrect ? 1.4 : 0.7) : 1;
+      audio.playbackRate = reviewSound === '/media/shared/countdown-beep.wav' ? (reviewCorrect ? 1.4 : 0.7) : 1;
       audio.currentTime = 0;
       void audio.play().catch(() => {
         if (operation.current !== currentOperation) return;

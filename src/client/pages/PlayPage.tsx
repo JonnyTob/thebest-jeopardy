@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { avatars, type AvatarId, type Snapshot } from '../../shared/protocol';
-import { rankPlayers, wrongBuzzPenalty } from '../../shared/game';
+import { rankPlayers, wrongAnswerPenalty } from '../../shared/game';
 import { useAnimatedState, useSession } from '../session';
 import { Avatar, Brand, Connection, QuizName, SessionError, countdownSeconds, nextRoundCountdownText, questionTimerMs } from '../components/Common';
 import { branding } from '../branding';
@@ -82,9 +82,9 @@ export function PlayPage() {
         <h2 role="status">{status}</h2><p>{detail}</p>
         {buzzerQuestion && <button className="buzz-button" disabled={!canBuzz} onClick={() => { void buzz(); }}>
           <span>{answering ? 'FIRST!' : lockedOut && lockoutRemaining !== undefined && (open || state?.phase === 'ANSWERING')
-            ? `${Math.ceil(lockoutRemaining / 1000)}s` : 'BUZZ'}</span><small>{canBuzz ? `+${state?.currentPoints} correct / −${wrongBuzzPenalty(state?.currentPoints ?? 0)} wrong` : 'Eyes on the big screen'}</small>
+            ? `${Math.ceil(lockoutRemaining / 1000)}s` : 'BUZZ'}</span><small>{canBuzz ? `+${state?.currentPoints} correct / −${wrongAnswerPenalty(state?.currentPoints ?? 0)} wrong` : 'Eyes on the big screen'}</small>
         </button>}
-        {answering && <p className="frozen-points">+{state?.pointsAtBuzz} correct / −{wrongBuzzPenalty(state?.pointsAtBuzz ?? 0)} wrong / no answer countdown</p>}
+        {answering && <p className="frozen-points">+{state?.pointsAtBuzz} correct / −{wrongAnswerPenalty(state?.pointsAtBuzz ?? 0)} wrong / no answer countdown</p>}
       </section>
       {buzzerQuestion && <p className="footnote">Correct +points / Wrong -points<br />{state?.settings.lockoutSeconds
         ? `Wrong answer: ${state.settings.lockoutSeconds}s lockout, then try again.`
@@ -114,7 +114,7 @@ function TypedAnswer({ state }: { state: Snapshot }) {
     return <section className="panel typed-answer"><span className="eyebrow">{group.outcome === 'missing' ? 'ANSWER REVIEW' : 'FAST APPROVAL / GROUP RESULT'}</span>
       <h2 role="status">{connected ? 'Group results on TV' : 'Reconnecting'}</h2>
       <p>{!connected ? 'Waiting to reconnect. Your score is saved on the server.' : included
-        ? `${group.outcome === 'correct' ? 'Correct' : group.outcome === 'missing' ? 'No answer' : 'Wrong'} / +${group.outcome === 'correct' ? group.pointsByPlayer?.[playerId!] ?? group.points : 0} points. Watch the TV.`
+          ? `${group.outcome === 'correct' ? 'Correct' : group.outcome === 'missing' ? 'No answer' : 'Wrong'} / ${group.outcome === 'wrong' ? '' : '+'}${group.pointsByPlayer?.[playerId!] ?? group.points} points. Watch the TV.`
         : group.outcome === 'missing' ? 'Watch the TV for players who did not answer.' : 'Watch the TV as previously judged answers are shown in groups.'}</p>
     </section>;
   }
@@ -131,6 +131,7 @@ function TypedAnswer({ state }: { state: Snapshot }) {
       : open ? <form onSubmit={submit}><label>Type your answer
         <input value={answer} maxLength={state.settings.maxAnswerLength} required
           onChange={(event) => setAnswer(event.target.value)} autoComplete="off" /></label>
+        <p className="footnote">Wrong: −{wrongAnswerPenalty(combined ? state.question?.fixedPoints ?? 0 : state.currentPoints)} points. No answer: 0.</p>
         <p className="footnote">Maximum {state.settings.maxAnswerLength} characters. Your first submission is final.</p>
         <button className="primary wide" disabled={!connected || pending || !answer.trim()}>Submit answer</button></form>
         : <p>{state.paused ? 'Submissions resume when the host resumes the clue.' : 'Watch the TV for review.'}</p>}

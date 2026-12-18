@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { buzzerPointMode, rankPlayers, startCountdownText, wrongBuzzPenalty } from '../../shared/game';
+import { buzzerPointMode, rankPlayers, startCountdownText, wrongAnswerPenalty } from '../../shared/game';
 import { serverSettingsSchema, settingsSchema, type Player, type Settings, type Snapshot } from '../../shared/protocol';
 import { SessionProvider, useAnimatedState, useSession } from '../session';
 import { Avatar, Brand, Connection, JoinLink, PointBar, QuizName, SessionError, buzzerLabel, countdownSeconds, nextRoundCountdownText, questionTimerMs } from '../components/Common';
@@ -150,7 +150,7 @@ export function AdminConsole({ logout, requirePasscode, development, passcode = 
               <section className="panel admin-question"><span className="eyebrow">CURRENT QUESTION / {state.question?.type.toUpperCase()} / {combined ? 'TYPE + BUZZ' : typed ? 'EVERYONE ANSWERS' : 'BUZZER'}</span>
                 <h2>{state.question?.question}</h2><div className="admin-media"><Media state={state} preview /></div>
                 <div className="private-answer"><span className="eyebrow">PRIVATE ANSWER / HOST ONLY</span><strong>{state.privateAnswer}</strong></div>
-                {combined ? <p>Type: +{state.question?.fixedPoints} / Buzz: +{state.currentPoints} or −{wrongBuzzPenalty(state.currentPoints)} / Time remaining: {countdownSeconds(questionTimerMs(state) - state.clueElapsedMs)}s</p>
+                {combined ? <p>Type: +{state.question?.fixedPoints} or −{wrongAnswerPenalty(state.question?.fixedPoints ?? 0)} / Buzz: +{state.currentPoints} or −{wrongAnswerPenalty(state.currentPoints)} / Time remaining: {countdownSeconds(questionTimerMs(state) - state.clueElapsedMs)}s</p>
                   : typed ? <p>{state.currentPoints} {state.question?.pointMode === 'decay' ? 'points' : 'fixed points'} / time remaining: {countdownSeconds(questionTimerMs(state) - state.clueElapsedMs)}s</p>
                     : buzzerPointMode(state.question) === 'fixed' ? <p>Fixed buzzer points: {state.currentPoints} / Time remaining: {countdownSeconds(questionTimerMs(state) - state.clueElapsedMs)}s</p> : <PointBar state={state} />}</section>
               <section className="panel game-actions"><span className="eyebrow">GAME ACTIONS</span>
@@ -173,7 +173,7 @@ export function AdminConsole({ logout, requirePasscode, development, passcode = 
                     <div className="ruling-buttons"><button className="success" disabled={disabled || state.review.correct !== null || state.review.answer === null}
                       onClick={() => { void command({ type: 'judgeReview', correct: true }); }}>Correct +{state.review.points ?? state.question?.fixedPoints}</button>
                       <button className="danger" disabled={disabled || state.review.correct !== null}
-                        onClick={() => { void command({ type: 'judgeReview', correct: false }); }}>{state.review.answer === null ? 'No answer +0' : 'Wrong +0'}</button></div>
+                        onClick={() => { void command({ type: 'judgeReview', correct: false }); }}>{state.review.answer === null ? 'No answer +0' : `Wrong -${wrongAnswerPenalty(state.review.points ?? state.question?.fixedPoints ?? 0)}`}</button></div>
                     {state.review.correct !== null && <p role="status">{connected ? 'Advancing automatically after the result...' : 'Connection lost. Waiting to reconnect...'}</p>}
                   </div>}
                   <button disabled={disabled || state.phase !== 'QUESTION_CLOSED'}
@@ -188,7 +188,7 @@ export function AdminConsole({ logout, requirePasscode, development, passcode = 
                 <div className="ruling-buttons"><button className="success" disabled={disabled || !answering}
                   onClick={() => { void command({ type: 'judge', correct: true }); }}>Correct +{state.pointsAtBuzz ?? state.currentPoints}</button>
                   <button className="danger" disabled={disabled || !answering}
-                    onClick={() => { void command({ type: 'judge', correct: false }); }}>Wrong -{wrongBuzzPenalty(state.pointsAtBuzz ?? state.currentPoints)}</button></div>
+                    onClick={() => { void command({ type: 'judge', correct: false }); }}>Wrong -{wrongAnswerPenalty(state.pointsAtBuzz ?? state.currentPoints)}</button></div>
                 </>}
                 <button disabled={disabled || !isOpen} onClick={() => { void command({ type: state.paused ? 'resume' : 'pause' }); }}>
                   {state.paused ? 'Resume clue' : 'Pause clue'} {typed ? '& submissions' : '& buzzers'}</button>
@@ -217,14 +217,14 @@ export function AdminConsole({ logout, requirePasscode, development, passcode = 
             <div className="submission-row">
               <strong className="submission-player">Player: {state.players.find((player) => player.id === entry.playerId)?.name ?? 'Unknown player'}</strong>
               <div className="submission-text">Answer: {entry.answer ?? 'No answer / +0 automatically'}
-                {entry.correct !== null && <span className={entry.correct ? 'positive' : 'muted'}>{entry.correct ? ` / Correct +${entry.points ?? state.question?.fixedPoints}` : ' / Wrong +0'}</span>}</div>
+                {entry.correct !== null && <span className={entry.correct ? 'positive' : 'negative'}>{entry.correct ? ` / Correct +${entry.points ?? state.question?.fixedPoints}` : ` / Wrong -${wrongAnswerPenalty(entry.points ?? state.question?.fixedPoints ?? 0)}`}</span>}</div>
             {entry.answer !== null && <div className="submission-rulings">
               <button className="success small" disabled={disabled || state.phase !== 'QUESTION_CLOSED' || entry.correct !== null || entry.answer === null}
                 aria-label={`Mark ${state.players.find((player) => player.id === entry.playerId)?.name ?? 'player'} correct`}
                 onClick={() => { void command({ type: 'judgeSubmission', playerId: entry.playerId, correct: true }); }}>Correct +{entry.points ?? state.question?.fixedPoints}</button>
               <button className="danger small" disabled={disabled || state.phase !== 'QUESTION_CLOSED' || entry.correct !== null}
                 aria-label={`Mark ${state.players.find((player) => player.id === entry.playerId)?.name ?? 'player'} wrong`}
-                onClick={() => { void command({ type: 'judgeSubmission', playerId: entry.playerId, correct: false }); }}>Wrong +0</button>
+                onClick={() => { void command({ type: 'judgeSubmission', playerId: entry.playerId, correct: false }); }}>Wrong -{wrongAnswerPenalty(entry.points ?? state.question?.fixedPoints ?? 0)}</button>
             </div>}</div>
           </li>)}</ol> : <p>{state.submissionsClosed ? 'No answers to review.' : 'No answers submitted yet.'}</p>}</section>}
         <div className="admin-bottom-grid"><PlayerTable state={state} /><section className="panel game-log"><span className="eyebrow">SCORE LOG</span><h2>The night's numbers</h2>

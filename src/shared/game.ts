@@ -8,9 +8,13 @@ export const REVIEW_GROUP_PAGE_SIZE = 6;
 export const BUZZ_RESULT_MS = 2000;
 export const BUZZ_CORRECT_ANSWER_MS = 3000;
 
-/** Wrong buzzes lose half the correct value, rounded up to a whole point. */
-export function wrongBuzzPenalty(points: number): number {
+/** Wrong answers lose half the correct value, rounded up to a whole point. */
+export function wrongAnswerPenalty(points: number): number {
   return Math.ceil(points / 2);
+}
+
+export function typedScore(points: number, correct: boolean): number {
+  return correct ? points : -wrongAnswerPenalty(points);
 }
 
 export function pointSettingsFor(question: PublicQuestion | null | undefined, settings: Settings): Settings {

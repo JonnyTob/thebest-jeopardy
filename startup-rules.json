@@ -5,7 +5,7 @@
     "Watch the TV for clues. Your phone shows what you can do.",
     "See a BUZZ button? Tap it when you know the answer. First to buzz answers aloud.",
     "A correct buzz earns the shown points. A wrong buzz loses half and locks you out.",
-    "See an answer box? Submit answer before time runs out.",
+    "A wrong typed answer costs half the points, rounded up. Leave it blank to lose nothing.",
     "IMPORTANT",
     "Some questions combine typying and buzzing.",
     " * A buzz with RUIGHT answaer gice high reward AND locks other from typying.",

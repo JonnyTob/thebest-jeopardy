@@ -1,6 +1,6 @@
 import type { Player, ReviewGroup, Snapshot } from '../../shared/protocol';
 import { useRef, type CSSProperties } from 'react';
-import { REVIEW_GROUP_MS, REVIEW_GROUP_PAGE_SIZE, REVIEW_RESULT_MS, BUZZ_CORRECT_ANSWER_MS } from '../../shared/game';
+import { REVIEW_GROUP_MS, REVIEW_GROUP_PAGE_SIZE, REVIEW_RESULT_MS, BUZZ_CORRECT_ANSWER_MS, wrongAnswerPenalty } from '../../shared/game';
 import { Avatar, countdownSeconds, questionTimerMs } from './Common';
 import { Media } from './Media';
 
@@ -8,6 +8,7 @@ export function QuestionClue({ state, preview = false }: { state: Snapshot; prev
   const reviewedPlayer = state.players.find((player) => player.id === state.review?.playerId);
   const answeringPlayer = state.phase === 'ANSWERING' ? state.players.find((player) => player.id === state.activePlayerId) : undefined;
   const buzzResult = state.phase === 'BUZZ_RESULT' ? state.buzzResult : null;
+  const showFullImage = buzzResult?.correct && state.question?.reveal?.effect === 'tiles';
   const buzzPlayer = state.players.find((player) => player.id === buzzResult?.playerId);
   const missingReview = state.phase === 'REVIEW' && state.review?.answer === null;
   const timerMs = questionTimerMs(state);
@@ -17,7 +18,7 @@ export function QuestionClue({ state, preview = false }: { state: Snapshot; prev
 
   return <>
     <div className="clue-heading"><span className="eyebrow">THE QUESTION</span><h1>{state.question?.question}</h1></div>
-    <div className="media-area"><Media state={state} preview={preview} />
+    <div className={showFullImage ? 'media-area tile-result' : 'media-area'}><Media state={state} preview={preview} />
       {state.revealedAnswer && !buzzResult?.correct && <div className="answer-reveal"><span className="eyebrow">THE ANSWER</span><h2>{state.revealedAnswer}</h2></div>}
       {state.phase === 'REVIEW' && !missingReview && state.reviewResultId && state.review?.correct !== null && state.review?.correct !== undefined
         && <ReviewResultAnimation key={state.reviewResultId} correct={state.review.correct} remaining={state.reviewRemainingMs} />}
@@ -30,7 +31,7 @@ export function QuestionClue({ state, preview = false }: { state: Snapshot; prev
         {reviewedPlayer && <div className="review-player"><Avatar id={reviewedPlayer.avatarId} /><h2>{reviewedPlayer.name}</h2></div>}
         <strong className="review-answer">{state.review.answer ?? 'No answer'}</strong>
         {state.review.correct !== null && <p className={state.review.correct ? 'positive' : missingReview ? 'muted' : 'negative'}>
-          {state.review.correct ? `Correct +${state.review.points ?? state.question?.fixedPoints}` : state.review.answer === null ? 'No answer / +0' : 'Wrong / +0'}</p>}
+          {state.review.correct ? `Correct +${state.review.points ?? state.question?.fixedPoints}` : state.review.answer === null ? 'No answer / +0' : `Wrong / -${wrongAnswerPenalty(state.review.points ?? state.question?.fixedPoints ?? 0)}`}</p>}
       </section>}
       {answeringPlayer && <section className="review-overlay" aria-label="Player answering" aria-live="polite" aria-atomic="true">
         <span className="eyebrow">FIRST TO BUZZ</span>
@@ -73,7 +74,7 @@ function ReviewGroupOverlay({ group, players }: { group: ReviewGroup; players: P
     <ul className="review-group-grid" tabIndex={0} aria-label="Players in this group">
       {members.map((player) => <li key={player.id} className="review-group-player">
         <Avatar id={player.avatarId} /><strong title={player.name}>{player.name}</strong>
-        <span className={correct ? 'positive' : missing ? 'muted' : 'negative'}>+{(correct ? group.pointsByPlayer?.[player.id] ?? group.points : 0).toLocaleString()}</span>
+          <span className={correct ? 'positive' : missing ? 'muted' : 'negative'}>{(group.pointsByPlayer?.[player.id] ?? group.points).toLocaleString(undefined, { signDisplay: 'always' })}</span>
       </li>)}
     </ul>
   </section>;

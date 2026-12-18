@@ -55,7 +55,7 @@ function withoutPointDefaults(settings: typeof defaults & { title: string }) {
 }
 
 test('review sounds validate local WAV paths independently and are global-server-only', () => {
-  const defaultSound = '/media/sounds/countdown-beep.wav';
+  const defaultSound = '/media/shared/countdown-beep.wav';
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-review-sound-settings-'));
   const file = path.join(directory, 'settings.json');
   const storage = new JsonQuizSettingsStorage(path.join(directory, 'quizzes'));
@@ -78,9 +78,9 @@ test('review sounds validate local WAV paths independently and are global-server
         assert.equal(loaded[other], defaultSound);
         assert.equal(loaded.countdownSound, null);
       }
-      for (const value of ['', '/media/sounds/beep.mp3', '/media/sounds/beep.wav.mp3',
-        '/media/sounds/beep.wav?x=1', '/media/sounds/beep.wav#fragment', '/media/../secret.wav',
-        '/media/sounds/../../secret.wav', '/media/%2e%2e/secret.wav', '/media/sounds\\beep.wav',
+      for (const value of ['', '/media/shared/beep.mp3', '/media/shared/beep.wav.mp3',
+        '/media/shared/beep.wav?x=1', '/media/shared/beep.wav#fragment', '/media/../secret.wav',
+        '/media/shared/../../secret.wav', '/media/%2e%2e/secret.wav', '/media/shared\\beep.wav',
         '/private/beep.wav', 'media/beep.wav', 'https://example.com/media/beep.wav',
         '//example.com/media/beep.wav', '/media/white space.wav', 123, false, {}, []]) {
         assert.equal(serverSettingsSchema.safeParse({ [key]: value }).success, false, `${key}: ${String(value)}`);
@@ -125,7 +125,7 @@ test('review sounds validate local WAV paths independently and are global-server
 });
 
 test('countdownSound defaults to a local WAV, accepts null and safe custom WAV paths, and is server-only', () => {
-  const defaultSound = '/media/sounds/countdown-beep.wav';
+  const defaultSound = '/media/shared/countdown-beep.wav';
   assert.equal(serverSettingsSchema.parse({}).countdownSound, defaultSound);
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-sound-settings-'));
   const file = path.join(directory, 'settings.json');
@@ -137,9 +137,9 @@ test('countdownSound defaults to a local WAV, accepts null and safe custom WAV p
       writeFileSync(file, JSON.stringify({ ...config, server: { ...config.server, countdownSound } }));
       assert.equal(loadGlobalSettings(file, {}).server.countdownSound, countdownSound);
     }
-    for (const countdownSound of ['', '/media/sounds/beep.mp3', '/media/sounds/beep.wav?x=1',
-      '/media/sounds/beep.wav#fragment', '/media/../secret.wav', '/media/%2e%2e/secret.wav',
-      '/media/sounds\\beep.wav', '/private/beep.wav', 'media/beep.wav',
+    for (const countdownSound of ['', '/media/shared/beep.mp3', '/media/shared/beep.wav?x=1',
+      '/media/shared/beep.wav#fragment', '/media/../secret.wav', '/media/%2e%2e/secret.wav',
+      '/media/shared\\beep.wav', '/private/beep.wav', 'media/beep.wav',
       'https://example.com/media/beep.wav', '//example.com/media/beep.wav', 123, false, {}]) {
       assert.equal(serverSettingsSchema.safeParse({ countdownSound }).success, false, String(countdownSound));
       writeFileSync(file, JSON.stringify({ ...config, server: { ...config.server, countdownSound } }));
@@ -219,9 +219,9 @@ test('global sections load defaults, respect environment overrides and reject in
   const file = path.join(directory, 'settings.json');
   try {
     const serverDefaults = { startupQuizId: 100001, maxPlayerNameLength: 24, requireAdminPasscode: true, maxPlayers: 12, showMissingAnswerGroup: false, typeBuzzAnnouncementSeconds: 3,
-      countdownSound: '/media/sounds/countdown-beep.wav',
-      reviewCorrectSound: '/media/sounds/countdown-beep.wav', reviewWrongSound: '/media/sounds/countdown-beep.wav',
-      audioCueSound: '/media/sounds/beep.mp3', introMusic: null, endMusic: null };
+      countdownSound: '/media/shared/countdown-beep.wav',
+      reviewCorrectSound: '/media/shared/countdown-beep.wav', reviewWrongSound: '/media/shared/countdown-beep.wav',
+      audioCueSound: '/media/shared/beep.mp3', introMusic: null, endMusic: null };
     const config = { branding, server: { port: 3000, joinOrigin: 'http://example.com:3000' }, gameSetup: defaults };
     writeFileSync(file, JSON.stringify(config));
     assert.deepEqual(loadGlobalSettings(file, {}), { ...config, server: { ...config.server, ...serverDefaults } });

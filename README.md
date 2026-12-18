@@ -2,13 +2,19 @@
 
 A locally hosted, sequential multiplayer buzzer quiz. The gamemaster runs the
 show on a laptop, a separate TV displays clues, and players buzz from their
-phones. Answers are spoken aloud and scored only by the gamemaster.
+phones. Players answer aloud, type an answer, or do both, depending on the
+question mode. The gamemaster judges all answers. In **Type + buzz**, the
+correct buzzer winner earns only the buzzer points, even if they also typed
+the correct answer.
 
 Promotional website: [kaboot-quiz.pages.dev](https://kaboot-quiz.pages.dev/).
 
 The application source lives under [src/](./src/), with standalone development
 helpers in [script/](./script/). It is separate from the archived
 Jeopardy project; there is no category/tile board.
+
+For an architecture overview, test findings and follow-up priorities, see the
+[project analysis](./PROJECT_ANALYSIS.md).
 
 ## Run locally
 
@@ -50,6 +56,25 @@ $env:PORT = "3000"
 npm start
 ```
 
+### Shared Kaboot media
+
+Use [shared-media/](./shared-media/) for files that belong to the show rather
+than to a particular quiz. The server reads this folder directly in development
+and production. Keep it alongside [settings.json](./settings.json) when deploying.
+Files here are publicly accessible to anyone who can reach the server.
+
+Place all sounds, music, images and videos directly in [shared-media/](./shared-media/),
+without subfolders. Each file is served at `/media/shared/<filename>`.
+
+For example, set `server.introMusic` to `/media/shared/intro.mp3` and `server.endMusic` to
+`/media/shared/podium.mp3` in [settings.json](./settings.json). Use filenames
+without spaces. Restart after changing settings or replacing a timed audio cue.
+No rebuild is needed when adding or replacing files in this folder.
+
+Adding files does not automatically trigger playback. There is no dedicated
+first-buzz sound setting yet. Keep quiz-specific clues and covers in each quiz's
+own media folder; the quiz editor manages those files separately.
+
 ### Settings files
 
 [settings.json](./settings.json) is the global configuration, with three sections:
@@ -69,10 +94,11 @@ npm start
     "requireAdminPasscode": true,
     "maxPlayers": 12,
     "typeBuzzAnnouncementSeconds": 3,
-    "countdownSound": "/media/sounds/countdown-beep.wav",
-    "reviewCorrectSound": "/media/sounds/points-won.wav",
-    "reviewWrongSound": "/media/sounds/points-lost.wav",
-    "audioCueSound": "/media/sounds/beep.mp3",
+    "countdownSound": "/media/shared/countdown-beep.wav",
+    "reviewCorrectSound": "/media/shared/points-won.wav",
+    "reviewWrongSound": "/media/shared/points-lost.wav",
+    "audioCueSound": "/media/shared/beep2.wav",
+    "introMusic": "/media/shared/sonican-flash-quiz-loop-236356.mp3",
     "endMusic": null
   },
   "gameSetup": {
@@ -124,36 +150,24 @@ npm start
     before the countdown, in seconds. Defaults to **3**; use a whole number from
     1 to 60. This is a global setting; restart the server after changing it.
   - `countdownSound`: local WAV path for the TV countdown beep, default
-    `/media/sounds/countdown-beep.wav`. Set to `null` to disable it, or use a
-    different local path such as `/media/sounds/my-beep.wav`. Place a short single beep under
-    [src/public/media/](./src/public/media/); it is played once for each of
-    **3, 2, 1**, not as a full countdown recording. This is a global server
-    setting, not a per-quiz option. Restart after changing the setting; rebuild
-    production after adding or replacing the WAV asset.
+    `/media/shared/countdown-beep.wav`. Set to `null` to disable it. Use a short
+    single beep; it is played once for each of **3, 2, 1**.
   - `reviewCorrectSound` and `reviewWrongSound`: independent local WAV paths for
     correct and wrong answers during TV review and buzzer rulings. The configured
-    files are `/media/sounds/points-won.wav` and `/media/sounds/points-lost.wav`.
-    Either can be set to `null` to disable it. For custom sounds, place WAV files under
-    [src/public/media/](./src/public/media/) and use their `/media/...wav` paths.
-    They are global server settings; restart after changing them and rebuild
-    production after adding or replacing assets. They remain enabled by default
+    files are `/media/shared/points-won.wav` and `/media/shared/points-lost.wav`.
+    Either can be set to `null` to disable it. They remain enabled by default
     even if `countdownSound` is `null`.
   - `audioCueSound`: optional local WAV, MP3, OGG or M4A path played once on the
     TV immediately before every audio clue, including looping audio. Defaults to
-    `/media/sounds/beep.mp3`; set it to `null` to start audio clues immediately.
-    It is a global server setting. Restart after changing it and rebuild production
-    after adding or replacing the asset.
+    `/media/shared/beep.mp3`; the current configuration uses `/media/shared/beep2.wav`.
+    Set it to `null` to start audio clues immediately.
   - `introMusic`: optional local WAV, MP3, OGG or M4A path played in a loop on
     the TV during the welcome, rules and lobby screens. The configured track is
-    `/media/sounds/sonican-flash-quiz-loop-236356.mp3`; set it to `null` to
-    disable it. Music stops when the host starts the quiz countdown. Place
-    shared tracks in [src/public/media/sounds/](./src/public/media/sounds/).
+    `/media/shared/sonican-flash-quiz-loop-236356.mp3`; set it to `null` to
+    disable it. Music stops when the host starts the quiz countdown.
     Browser autoplay may require clicking **Enable TV sounds** on the TV.
-    Restart after changing the setting and rebuild production after adding a file.
   - `endMusic`: optional local WAV, MP3, OGG or M4A path for the final results,
-    such as `/media/sounds/finale.mp3`. Defaults to `null` (disabled). Place the
-    file under [src/public/media/](./src/public/media/), restart the server, and
-    rebuild production after adding the file. Enable TV sounds in the display
+    such as `/media/shared/finale.mp3`. Defaults to `null` (disabled). Enable TV sounds in the display
     browser; playback depends on browser audio permission and format support.
 - **gameSetup**: defaults for game settings and question point settings.
   Point defaults are configured in this file and used by the quiz editor; they
@@ -277,8 +291,10 @@ sharing the QR code.
 - Server-arbitrated first buzz, a frozen points-at-buzz value, and no answer
   countdown. Correct awards the frozen value; wrong deducts half (rounded up to a whole point) and locks that
   player out. A correct ruling immediately shows the official answer and awarded
-  points for three seconds, then resumes any remaining audio, video or tile reveal
-  with buzzing closed. The quiz advances automatically when that finishes. A wrong ruling shows its
+  points for three seconds. Tiled images uncover completely as soon as the host
+  marks the buzz correct. After the result, the quiz advances or moves to typed
+  review without waiting for the reveal timer. Audio and video still finish
+  playing with buzzing closed. A wrong ruling shows its
   result for two seconds and reopens the clue to eligible players. Clue time and
   media remain frozen during either result. Undo cancels the result or media finish
   and restores the ruling.
@@ -346,7 +362,8 @@ sharing the QR code.
   Use **Close submissions** to end answering early, or wait for the timer to close it.
   Then use **Start answer review** when fast review is complete. Mark each submitted
   answer correct or wrong. Correct earns the points available when the answer was submitted;
-  wrong answers earn zero. Missing answers automatically earn zero and need no ruling.
+  wrong answers lose half that value, rounded up. This applies to both Typed and
+  Type + buzz. Blank or missing answers cost nothing and need no ruling.
   The leaderboard updates immediately.
   Players present when submissions close are included, even if disconnected;
   later joiners are not included in that review. Each ruling remains visible for
@@ -390,11 +407,11 @@ This is manual judging, not automatic answer matching.
   happens automatically when the question timer reaches zero. The TV displays the
   official answer while the host prepares review.
 2. Optionally mark submitted answers **Correct** or **Wrong** privately. Correct
-  earns the points captured at submission immediately; wrong earns zero. Players
+  earns the points captured at submission immediately; wrong deducts half that value, rounded up. Players
   who did not answer automatically receive zero and cannot be judged.
 3. Use **Start answer review** when ready. The TV
   first shows fast-approved correct players together with their points, then wrong
-  players together with +0. Each nonempty group is divided into pages of up to
+  players together with their deductions. Each nonempty group is divided into pages of up to
   six players, shown for four seconds per page. The configured result sound plays
   once per judged group. If **Show players with no answer on TV** is enabled,
   non-submitters follow in static, silent pages; otherwise they are skipped.
@@ -549,10 +566,15 @@ the first buzz or the buzzer countdown expires. The first buzz freezes the typed
 roster; after a wrong ruling all other eligible players can buzz, even if the
 initial window has not ended. A correct buzz wins the current buzzer points and a wrong buzz loses half,
 rounded up to a whole point. After the buzzer round and any finishing media, the host reviews the
-typed answers using the usual fast approval or TV review. A player judged correct
-on the buzzer receives only the buzzer award and is excluded from typed review,
-whether or not they submitted an answer. Other players' typed answers are reviewed
-normally, including those of players who buzzed incorrectly. Buzzer points can be fixed or decay over time. In Type + buzz, decay
+typed answers using the usual fast approval or TV review.
+
+**The correct buzzer winner earns only buzzer points for that question.**
+The game automatically excludes the winner from typed review. Even a correct
+typed submission earns no additional points. This rule always applies and
+requires no host action. Other players' typed answers remain eligible for
+points, including those of players who buzzed incorrectly.
+
+Buzzer points can be fixed or decay over time. In Type + buzz, decay
 starts when the initial typing window ends, or at the first buzz if it happens
 earlier; the clock pauses while a player answers and during the result.
 
@@ -592,8 +614,8 @@ For typed questions, join from a real phone/browser, submit, then wait for the
 timer or use **Close submissions**. Make any private fast judgments, then click
 **Start answer review**. Each individual result advances automatically after two
 seconds. After its result hold, the final ruling advances via the
-three-second next-round countdown (or finishes the quiz). A wrong or missing
-typed answer earns zero, unlike the negative penalty for a wrong buzzer answer.
+three-second next-round countdown (or finishes the quiz). For a 250-point typed
+answer, correct earns 250, wrong loses 125 and leaving it blank costs nothing.
 Clip endings do not close questions; typed submission deadlines do.
 
 All referenced media is bundled and works offline: the original rocket image,
@@ -683,7 +705,7 @@ A configured image that fails to load shows an explicit warning while keeping
 the title and QR available. Rebuild after replacing public assets in production.
 Hiding the TV's join information does not disable joining via an existing link.
 
-Place quiz media in its `media/` folder and reference it as `media/your-file.ext`. Quiz files and media are read from the configured data directory at runtime; restart after changing quiz JSON. Shared TV sounds remain in `src/public/media/sounds/`.
+Place quiz media in its `media/` folder and reference it as `media/your-file.ext`. Quiz files and media are read from the configured data directory at runtime; restart after changing quiz JSON. Use [shared-media/](./shared-media/) for custom show-wide assets.
 Use the fields described in the [project specification](./QUIZ_NIGHT_PROJECT_SPEC.md);
 the first image effects supported are `static` and `tiles`.
 

@@ -170,7 +170,7 @@ test('typed answers remain private and final, obey the host close and are review
   game.tick();
   assert.equal(game.snapshot().review?.playerId, alice.id);
   command({ type: 'judgeReview', correct: false });
-  assert.equal(alice.score, 0);
+  assert.equal(alice.score, -125);
   advance(REVIEW_RESULT_MS);
   game.tick();
   assert.equal(game.snapshot().phase, 'NEXT_ROUND');
@@ -198,7 +198,7 @@ test('fast approval scores privately and TV review skips judged first, middle an
   game.command(lastRuling);
   game.command(lastRuling);
   assert.equal(alice.score, 250);
-  assert.equal(carol.score, 0);
+  assert.equal(carol.score, -125);
   assert.equal(eve.score, 250, 'a duplicate command must not award points twice');
   assert.equal(game.snapshot(true).scoreEvents.length, 3);
   assert.equal(game.snapshot().phase, 'QUESTION_CLOSED');
@@ -286,7 +286,7 @@ test('closed fast approval skips judged answers when review starts', () => {
   command({ type: 'judgeSubmission', playerId: alice.id, correct: true });
   command({ type: 'judgeSubmission', playerId: bob.id, correct: false });
   assert.equal(alice.score, 250);
-  assert.equal(bob.score, 0);
+  assert.equal(bob.score, -125);
   assert.equal(JSON.stringify(game.snapshot(false, alice.id)).includes('Private'), false);
   assert.equal(game.snapshot().review, null);
   command({ type: 'startReview' });
@@ -331,7 +331,7 @@ test('undo restores private correct and wrong rulings even after review complete
     game.submitAnswer(alice.id, game.snapshot().questionInstanceId!, 'Private');
     command({ type: 'close' });
     command({ type: 'judgeSubmission', playerId: alice.id, correct: outcome === 'correct' });
-    assert.equal(alice.score, outcome === 'correct' ? 250 : 0);
+    assert.equal(alice.score, outcome === 'correct' ? 250 : -125);
     assert.equal(game.snapshot(true).hostSubmissions?.[0].correct, outcome === 'correct');
     assert.equal(game.snapshot(true).scoreEvents.length, 1);
     assert.equal(game.snapshot().phase, 'QUESTION_CLOSED');

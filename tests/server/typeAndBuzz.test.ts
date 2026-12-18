@@ -63,6 +63,10 @@ test('a correct buzzer winner is excluded from typed review while other answers 
   assert.deepEqual(game.snapshot(true).hostSubmissions?.map((entry) => entry.playerId), [alice.id]);
   assert.throws(() => command({ type: 'judgeSubmission', playerId: bob.id, correct: true }), /Review player not found/);
   assert.equal(bob.score, 500);
+  command({ type: 'judgeSubmission', playerId: alice.id, correct: false });
+  assert.equal(alice.score, -300, 'typed penalty uses the 100-point typed value, not the buzzer value');
+  command({ type: 'undo' });
+  assert.equal(alice.score, -250);
   command({ type: 'judgeSubmission', playerId: alice.id, correct: true });
   assert.equal(alice.score, -150);
   command({ type: 'startReview' });

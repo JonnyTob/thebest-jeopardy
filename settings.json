@@ -7,11 +7,11 @@
     "maxPlayers": 80,
     "showMissingAnswerGroup": false,
     "typeBuzzAnnouncementSeconds": 10,
-    "countdownSound": "/media/sounds/countdown-beep.wav",
-    "reviewCorrectSound": "/media/sounds/points-won.wav",
-    "reviewWrongSound": "/media/sounds/points-lost.wav",
-    "audioCueSound": "/media/sounds/beep2.wav",
-    "introMusic": "/media/sounds/sonican-flash-quiz-loop-236356.mp3",
+    "countdownSound": "/media/shared/countdown-beep.wav",
+    "reviewCorrectSound": "/media/shared/points-won.wav",
+    "reviewWrongSound": "/media/shared/points-lost.wav",
+    "audioCueSound": "/media/shared/beep2.wav",
+    "introMusic": "/media/shared/sonican-flash-quiz-loop-236356.mp3",
     "endMusic": null
   },
   "branding": {
