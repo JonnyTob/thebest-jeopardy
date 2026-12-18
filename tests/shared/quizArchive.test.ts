@@ -22,11 +22,13 @@ test('audio duration and progressive loops validate without breaking legacy play
   const parsed = quizArchiveSchema.parse(archive({ ...entry, playback }));
   assert.deepEqual(toRuntimeQuiz(parsed).questions[0].playback, playback);
   for (const invalid of [
-    { durationSeconds: 0 }, { durationSeconds: 0.01 }, { durationSeconds: 8, endSeconds: 10 },
-    { loop: { increaseSeconds: 2 } }, { durationSeconds: 8, loop: { increaseSeconds: -1 } },
+    { durationSeconds: 0.01 }, { durationSeconds: 8, endSeconds: 10 },
+    { durationSeconds: 8, loop: { increaseSeconds: -1 } },
     { durationSeconds: 8, loop: { increaseSeconds: 2, typo: true } },
   ]) assert.equal(archiveQuestionSchema.safeParse({ ...entry, playback: invalid }).success, false);
   assert.equal(archiveQuestionSchema.safeParse({ ...entry, playback: { durationSeconds: 8, loop: { increaseSeconds: 0 } } }).success, true);
+  assert.equal(archiveQuestionSchema.safeParse({ ...entry, playback: { loop: { increaseSeconds: 0 } } }).success, true);
+  assert.equal(archiveQuestionSchema.safeParse({ ...entry, playback: { durationSeconds: 0, loop: { increaseSeconds: 0 } } }).success, true);
   assert.equal(archiveQuestionSchema.safeParse({ ...question('video'), playback }).success, false);
   assert.equal(archiveQuestionSchema.safeParse({ ...entry, playback: { startSeconds: 3, endSeconds: 7 } }).success, true);
 });

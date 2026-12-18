@@ -21,3 +21,11 @@ test('equal-length and fractional loops seek correctly even after many iteration
   assert.equal(playbackEnd({ startSeconds: 3, durationSeconds: 4 }), 7);
   assert.equal(playbackEnd({ startSeconds: 3, endSeconds: 7 }), 7);
 });
+
+test('a missing or zero loop duration repeats the full remaining file', () => {
+  const fullFile = { startSeconds: 2, loop: { increaseSeconds: 5 } };
+  assert.deepEqual(audioLoopSegment(fullFile, 0, 7), { index: 0, position: 2, end: 7, remaining: 5 });
+  assert.deepEqual(audioLoopSegment(fullFile, 5, 7), { index: 1, position: 2, end: 7, remaining: 5 });
+  assert.deepEqual(audioLoopSegment({ ...fullFile, durationSeconds: 0 }, 7, 7), { index: 1, position: 4, end: 7, remaining: 3 });
+  assert.equal(playbackEnd({ startSeconds: 2, durationSeconds: 0 }), Infinity);
+});

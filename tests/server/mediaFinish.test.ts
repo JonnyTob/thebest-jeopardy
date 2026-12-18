@@ -36,6 +36,21 @@ test('typed video keeps playing after submissions close and stops at its clip en
   }
 });
 
+test('an audio clue starts after its cue without losing any clue playback time', () => {
+  let time = 0;
+  const game = new GameEngine({ id: 1, title: 'Cue', questions: [audio] }, () => time,
+    undefined, { '/media/a.mp3': 5 }, undefined, 0.8);
+  const send = (action: HostAction) => game.command({ id: randomUUID(), revision: game.revision, action });
+  send({ type: 'start' });
+  time += START_COUNTDOWN_MS;
+  game.tick();
+  assert.equal(game.snapshot().mediaPositionSeconds, 0);
+  time += 800;
+  assert.equal(game.snapshot().mediaPositionSeconds, 0);
+  time += 5000;
+  assert.equal(game.snapshot().mediaPositionSeconds, 5);
+});
+
 test('buzzer video keeps playing after the independent buzzing deadline', () => {
   for (const closeEarly of [false, true]) {
     let time = 0;

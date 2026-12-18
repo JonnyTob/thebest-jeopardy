@@ -23,15 +23,13 @@ const revealSchema = z.strictObject({
 const playbackDefinitionSchema = z.strictObject({
   startSeconds: z.number().min(0).optional(),
   endSeconds: z.number().positive().optional(),
-  durationSeconds: z.number().min(0.1).optional(),
+  durationSeconds: z.union([z.literal(0), z.number().min(0.1)]).optional(),
   loop: z.strictObject({ increaseSeconds: z.number().min(0) }).optional(),
 }).superRefine((p, context) => {
   if (p.endSeconds !== undefined && p.endSeconds <= (p.startSeconds ?? 0))
     context.addIssue({ code: 'custom', path: ['endSeconds'], message: 'Playback end must be after start' });
   if (p.endSeconds !== undefined && p.durationSeconds !== undefined)
     context.addIssue({ code: 'custom', path: ['durationSeconds'], message: 'Use either playback duration or end, not both' });
-  if (p.loop && p.durationSeconds === undefined)
-    context.addIssue({ code: 'custom', path: ['durationSeconds'], message: 'A duration is required for looping audio' });
 });
 
 export const questionPointDecaySchema = z.strictObject({

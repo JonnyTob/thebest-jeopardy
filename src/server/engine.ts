@@ -70,7 +70,8 @@ export class GameEngine {
   constructor(public quiz: Quiz, private readonly now: () => number = () => performance.now(),
     readonly serverSettings: ServerSettings = serverSettingsSchema.parse({}),
     private mediaDurations: Readonly<Record<string, number>> = {},
-    private readonly startupRules: StartupRules = defaultStartupRules) {
+    private readonly startupRules: StartupRules = defaultStartupRules,
+    private readonly audioCueDurationSeconds = 0) {
     this.settings = { title: quiz.title, leaderboardCount: 8, startPoints: 500,
       minimumPoints: 100, dropPoints: 100, dropEverySeconds: 5, pointDecayDelaySeconds: 5, questionTimerSeconds: 30,
       lockoutSeconds: 0, maxAnswerLength: 100 };
@@ -353,10 +354,14 @@ export class GameEngine {
     this.clearMediaFinish();
     this.rank();
     this.history = [];
+    const question = this.quiz.questions[index];
+    const cueOffset = question?.type === 'audio' && this.serverSettings.audioCueSound ? this.audioCueDurationSeconds : 0;
     this.clue = {
       phase: 'QUESTION_OPEN', questionIndex: index, elapsedMs: 0, startedAt: this.now(),
       paused: false, lockedOutIds: [], lockedOutUntil: {}, activePlayerId: null, pointsAtBuzz: null,
-      mediaOffsetSeconds: 0, mediaVersion: this.clue.mediaVersion + 1,
+      // The TV plays the cue before the clue. Keep the clue at its configured start
+      // until that cue is finished, so its playback duration is not shortened.
+      mediaOffsetSeconds: -cueOffset, mediaVersion: this.clue.mediaVersion + 1,
       questionInstanceId: randomUUID(), submissions: [], submissionsClosed: false, buzzDecayStartMs: null, reviewQueue: [], reviewIndex: 0,
     };
     this.typeBuzzIntroAt = null;

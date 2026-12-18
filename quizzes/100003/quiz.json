@@ -88,7 +88,7 @@
       "mode": "typed",
       "pointMode": "decay",
       "pointDecay": {
-        "startPoints": 500,
+        "startPoints": 400,
         "minimumPoints": 100,
         "dropPoints": 25,
         "dropEverySeconds": 5,
@@ -100,7 +100,11 @@
         "enabled": true,
         "style": "spectrum"
       },
-      "playback": {}
+      "playback": {
+        "loop": {
+          "increaseSeconds": 0
+        }
+      }
     },
     {
       "id": "d7d8ae8e-d7cc-4a81-a83b-472e2906e019",

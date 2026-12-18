@@ -73,6 +73,9 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
   const lastCueSegment = useRef<string | null>(null);
   const cuePlayed = useRef(false);
   const cuePending = useRef(false);
+  // The server reserves the cue file's duration, but browsers can take longer
+  // to start it. Compensate for that extra local delay before seeking the clue.
+  const cuePositionOffset = useRef(0);
 
   function enableVisualizer() {
     if (question.type !== 'audio' || question.visualizer?.enabled === false || !mediaRef.current) return;
@@ -119,7 +122,15 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
         cue.onended = () => {
           cuePending.current = false;
           cuePlayed.current = true;
-          if (currentState.current.displayClockRunning) playMedia();
+          if (currentState.current.displayClockRunning) {
+            // The server holds media time at its start while the cue plays.
+            // Explicitly reset here so a delayed render cannot skip its opening.
+            const playback = question.playback;
+            const start = playback?.startSeconds ?? 0;
+            cuePositionOffset.current = Math.max(0, currentState.current.mediaPositionSeconds - start);
+            if (mediaRef.current && lastLoopIndex.current <= 0) mediaRef.current.currentTime = start;
+            playMedia();
+          }
         };
       }).catch((cause: unknown) => {
         cuePending.current = false;
@@ -143,19 +154,23 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
       setError('Unable to synchronize looping audio: the media duration is unavailable.');
       return;
     }
-    const segment = looping && playback && duration ? audioLoopSegment(playback,
-      Math.max(0, state.mediaPositionSeconds - (playback.startSeconds ?? 0)), duration,
+    const playbackElapsed = Math.max(0, state.mediaPositionSeconds - (playback?.startSeconds ?? 0) - cuePositionOffset.current);
+    const segment = looping && playback && duration ? audioLoopSegment(playback, playbackElapsed, duration,
       state.mediaFinishRemainingMs === 0 || (!state.displayClockRunning && state.phase !== 'QUESTION_OPEN')) : null;
-    const cueSegment = `${state.mediaVersion}:${segment?.index ?? 0}`;
+    // The cue announces the clue once. Repeating it for every loop would both
+    // interrupt the audio and make subsequent loops shorter than configured.
+    const cueSegment = String(state.mediaVersion);
     if (cueSegment !== lastCueSegment.current) {
       cueRef.current?.pause();
       cuePlayed.current = false;
       cuePending.current = false;
+      cuePositionOffset.current = 0;
       if (question.type === 'audio' && state.serverSettings.audioCueSound) media.pause();
       lastCueSegment.current = cueSegment;
     }
     const end = Math.min(segment?.end ?? playbackEnd(playback), Number.isFinite(media.duration) ? media.duration : Infinity);
-    const target = Math.min(segment?.position ?? state.mediaPositionSeconds, end);
+    const synchronizedPosition = (playback?.startSeconds ?? 0) + playbackElapsed;
+    const target = Math.min(segment?.position ?? synchronizedPosition, end);
     const finishEnd = state.phase === 'MEDIA_FINISH' && state.mediaFinishRemainingMs !== null
       ? target + state.mediaFinishRemainingMs / 1000 : Infinity;
     if (state.mediaVersion !== lastMediaVersion.current || (segment && segment.index !== lastLoopIndex.current)
@@ -221,9 +236,10 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
       const media = mediaRef.current;
       const playback = question.playback;
       const duration = state.mediaDurationSeconds ?? (preview ? previewDuration : null);
+      const playbackElapsed = Math.max(0, state.mediaPositionSeconds - (playback?.startSeconds ?? 0) - cuePositionOffset.current);
       const segment = question.type === 'audio' && playback?.loop && duration
         && duration > (playback.startSeconds ?? 0)
-        ? audioLoopSegment(playback, Math.max(0, state.mediaPositionSeconds - (playback.startSeconds ?? 0)), duration,
+        ? audioLoopSegment(playback, playbackElapsed, duration,
           state.mediaFinishRemainingMs === 0 || (!state.displayClockRunning && state.phase !== 'QUESTION_OPEN')) : null;
       const finishEnd = state.phase === 'MEDIA_FINISH' && state.mediaFinishRemainingMs !== null
         ? (segment?.position ?? state.mediaPositionSeconds) + state.mediaFinishRemainingMs / 1000 : Infinity;

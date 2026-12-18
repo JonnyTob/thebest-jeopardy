@@ -11,7 +11,7 @@ import { playerSnapshotFactory } from './playerSnapshot.js';
 import { ArchiveConflictError, ArchiveQuizSettingsStorage, ArchiveQuizStorage, QuizLibrary, type QuizStorage } from './storage.js';
 import type { QuizSettingsStorage } from './settings.js';
 import { renderBrandingHtml } from './branding.js';
-import { probeMediaDurations } from './mediaDurations.js';
+import { probeMediaDuration, probeMediaDurations } from './mediaDurations.js';
 import { editorRoutes } from './editor.js';
 
 interface SocketData {
@@ -53,10 +53,13 @@ export async function createApp(options: AppOptions) {
   const library = options.storage instanceof ArchiveQuizStorage ? new QuizLibrary(path.dirname(path.dirname(options.storage.file))) : null;
   const serverSettings = serverSettingsSchema.parse(options.serverSettings ?? {});
   const joinSchema = createJoinSchema(serverSettings.maxPlayerNameLength);
+  const sharedMediaRoot = path.resolve(options.production ? 'dist/client/media' : 'src/public/media');
   const mediaDurations = await probeMediaDurations(quiz,
-    options.quizMediaRoot ?? path.resolve(options.production ? 'dist/client/media' : 'src/public/media'),
+    options.quizMediaRoot ?? sharedMediaRoot,
     options.quizMediaRoot ? '/media/quiz/' : '/media/');
-  const engine = new GameEngine(quiz, undefined, serverSettings, mediaDurations, options.startupRules && startupRulesSchema.parse(options.startupRules));
+  const audioCueDurationSeconds = await probeMediaDuration(serverSettings.audioCueSound, sharedMediaRoot);
+  const engine = new GameEngine(quiz, undefined, serverSettings, mediaDurations,
+    options.startupRules && startupRulesSchema.parse(options.startupRules), audioCueDurationSeconds ?? 0);
   engine.settings = settingsSchema.parse({
     ...engine.settings,
     ...options.gameSetup,

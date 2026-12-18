@@ -276,10 +276,10 @@ export function QuizEditor({ passcode, onDirtyChange, gameState, quizId }: { pas
               startSeconds: event.target.value === '' ? undefined : Number(event.target.value) } })} /><small>Leave blank to start at the beginning.</small></label>}
           {question.type === 'video' && <label>Playback end (seconds) (optional)<input type="number" step="any" value={question.playback?.endSeconds ?? ''}
             onChange={(event) => updateQuestion({ playback: { ...question.playback, endSeconds: event.target.value === '' ? undefined : Number(event.target.value) } })} /><small>Leave blank to play to the end.</small></label>}
-          {question.type === 'audio' && <><label>Playback duration (seconds) (optional)<input type="number" min={0.1} step="any"
+          {question.type === 'audio' && <><label>Playback duration (seconds) (optional)<input type="number" min={0} step="any"
             value={audioPlayback().durationSeconds ?? ''} onChange={(event) => updateQuestion({ playback: { ...audioPlayback(),
               durationSeconds: event.target.value === '' ? undefined : Number(event.target.value) } })} />
-            <small>Leave blank to play to the end. Looping requires a duration of at least 0.1 seconds.</small></label>
+            <small>Leave blank to play to the end. For looping audio, leave blank or enter 0 to repeat the full file.</small></label>
             <label className="editor-question-enabled"><input type="checkbox" checked={!!question.playback?.loop}
               onChange={(event) => updateQuestion({ playback: { ...audioPlayback(),
                 loop: event.target.checked ? { increaseSeconds: 0 } : undefined } })} /> Loop audio</label>

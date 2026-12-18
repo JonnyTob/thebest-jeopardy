@@ -3,18 +3,19 @@ import type { PublicQuestion } from './protocol.js';
 type Playback = NonNullable<PublicQuestion['playback']>;
 
 export function playbackEnd(playback: Playback | undefined): number {
-  return playback?.durationSeconds !== undefined
+  return playback?.durationSeconds !== undefined && playback.durationSeconds > 0
     ? (playback.startSeconds ?? 0) + playback.durationSeconds
     : playback?.endSeconds ?? Infinity;
 }
 
 export function audioLoopSegment(playback: Playback, elapsed: number, mediaDuration: number, finishAtBoundary = false) {
-  if (!playback.loop || playback.durationSeconds === undefined) throw new Error('Looping audio requires a duration.');
+  if (!playback.loop) throw new Error('Looping audio requires loop settings.');
   const start = playback.startSeconds ?? 0;
   const maximum = mediaDuration - start;
   if (!Number.isFinite(maximum) || maximum <= 0) throw new Error('Audio duration must be greater than the playback start.');
-  const initial = Math.min(playback.durationSeconds, maximum);
-  const increase = playback.loop.increaseSeconds;
+  // A missing or zero duration means each repeat uses the entire remaining file.
+  const initial = playback.durationSeconds && playback.durationSeconds > 0 ? Math.min(playback.durationSeconds, maximum) : maximum;
+  const increase = playback.durationSeconds && playback.durationSeconds > 0 ? playback.loop.increaseSeconds : 0;
   const cappedAt = increase === 0 ? Infinity : Math.max(0, Math.ceil((maximum - initial) / increase));
   const total = (count: number) => {
     const growing = Math.min(count, cappedAt);
