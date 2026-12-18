@@ -39,12 +39,12 @@ export function loadGlobalSettings(file: string, env: NodeJS.ProcessEnv = proces
   }
 }
 
-export function saveShowMissingAnswerGroup(file: string, enabled: boolean) {
+function updateGlobalSettings(file: string, update: (settings: Record<string, unknown>) => Record<string, unknown>) {
   const original = JSON.parse(readFileSync(file, 'utf8'));
   const parsed = globalSettingsSchema.parse(original);
   settingsSchema.parse({ title: 'Quiz', ...parsed.gameSetup });
   const raw = z.object({ server: z.record(z.string(), z.unknown()) }).passthrough().parse(original);
-  const updated = { ...raw, server: { ...raw.server, showMissingAnswerGroup: z.boolean().parse(enabled) } };
+  const updated = update(raw);
   globalSettingsSchema.parse(updated);
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
@@ -53,6 +53,16 @@ export function saveShowMissingAnswerGroup(file: string, enabled: boolean) {
   } finally {
     rmSync(temporary, { force: true });
   }
+}
+
+export function saveShowMissingAnswerGroup(file: string, enabled: boolean) {
+  updateGlobalSettings(file, (settings) => ({ ...settings, server: { ...(settings.server as Record<string, unknown>),
+    showMissingAnswerGroup: z.boolean().parse(enabled) } }));
+}
+
+export function saveStartupQuizId(file: string, quizId: number) {
+  updateGlobalSettings(file, (settings) => ({ ...settings, server: { ...(settings.server as Record<string, unknown>),
+    startupQuizId: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(quizId) } }));
 }
 
 export function loadStartupRules(file: string) {

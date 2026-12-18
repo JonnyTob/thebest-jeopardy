@@ -499,7 +499,7 @@ test('media picker and library search, page, preview, upload and protect referen
   }
 });
 
-test('type and buzz intro uses the same point-independent rules on TV and preview', () => {
+test('type and buzz intro hides scoring live while editor preview opens the clue directly', () => {
   for (const scoring of [
     { pointMode: 'fixed' as const, buzzPoints: 863 },
     { pointMode: 'decay' as const, pointDecay: {
@@ -512,20 +512,15 @@ test('type and buzz intro uses the same point-independent rules on TV and previe
     game.command({ id: 'start', revision: game.revision, action: { type: 'start' } });
     const live = game.snapshot();
     const preview = previewSnapshot(live, { question, settings: live.settings, index: 0, count: 1 }, 0);
-    for (const [state, isPreview] of [[live, false], [preview, true]] as const) {
-      const session = { state, connected: true, receivedAt: 0, playerId: null, error: null, pending: false,
-        clearError() {}, command: async () => true, join: async () => true, buzz: async () => true, submitAnswer: async () => true };
-      let view!: ReactTestRenderer;
-      act(() => { view = create(createElement(MemoryRouter, null, createElement(SessionContext.Provider, { value: session },
-        createElement(DisplayScreen, { state, connected: true, receivedAt: 0, preview: isPreview })))); });
-      const intro = view.root.findByProps({ className: 'game-start-overlay type-buzz-intro' });
-      assert.deepEqual(intro.findAllByType('p').map((item) => item.children.join('')), [
-        'Type before the first buzz.', 'First correct buzz can earn the most points!',
-        'Wrong buzz loses half.', 'Correct buzz replaces your typed points.',
-      ]);
-      assert.doesNotMatch(intro.findAllByType('p').map((item) => item.children.join('')).join(' '), /137|863/);
-      act(() => { view.unmount(); });
-    }
+    assert.equal(preview.phase, 'QUESTION_OPEN');
+    const session = { state: live, connected: true, receivedAt: 0, playerId: null, error: null, pending: false,
+      clearError() {}, command: async () => true, join: async () => true, buzz: async () => true, submitAnswer: async () => true };
+    let view!: ReactTestRenderer;
+    act(() => { view = create(createElement(MemoryRouter, null, createElement(SessionContext.Provider, { value: session },
+      createElement(DisplayScreen, { state: live, connected: true, receivedAt: 0, preview: false })))); });
+    const intro = view.root.findByProps({ className: 'game-start-overlay type-buzz-intro' });
+    assert.doesNotMatch(intro.findAllByType('p').map((item) => item.children.join('')).join(' '), /137|863/);
+    act(() => { view.unmount(); });
   }
 });
 
@@ -541,11 +536,9 @@ test('preview timeline matches typed deadlines, image reveal, media offsets and 
   const preview = { question: image, settings: base.settings, index: 3, count: 5 };
   const atHalf = previewSnapshot(base, preview, 5000);
   const combined = { ...image, mode: 'type-and-buzz' as const, buzzPoints: 500, typingSeconds: 10 };
-  const customBase = { ...base, serverSettings: { ...base.serverSettings, typeBuzzAnnouncementSeconds: 7 } };
-  const intro = previewSnapshot(customBase, { ...preview, question: combined }, 6000);
-  assert.equal(intro.phase, 'TYPE_BUZZ_INTRO');
-  assert.equal(intro.typeBuzzIntroMs, 1000);
-  assert.equal(previewSnapshot(customBase, { ...preview, question: combined }, 7000).phase, 'NEXT_ROUND');
+  const combinedAtStart = previewSnapshot(base, { ...preview, question: combined }, 0);
+  assert.equal(combinedAtStart.phase, 'QUESTION_OPEN');
+  assert.equal(combinedAtStart.typeBuzzIntroMs, null);
   assert.equal(atHalf.revealProgress, 0.25);
   assert.equal(atHalf.clueElapsedMs, 5000);
   assert.equal(atHalf.question?.media, '/media/quiz/image.png');

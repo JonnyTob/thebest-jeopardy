@@ -29,6 +29,7 @@ interface AppOptions {
   settingsStorage?: QuizSettingsStorage;
   serverSettings?: Partial<ServerSettings>;
   saveShowMissingAnswerGroup?: (enabled: boolean) => void;
+  saveStartupQuizId?: (quizId: number) => void;
   branding?: Branding;
   startupRules?: StartupRules;
 }
@@ -93,6 +94,7 @@ export async function createApp(options: AppOptions) {
           ...options.gameSetup, ...targetSettings.load(id) });
         const durations = await probeMediaDurations(updatedQuiz, root, '/media/quiz/');
         if (target.readArchive().revision !== archiveRevision) throw new GameError('The quiz changed while loading. Try again.');
+        options.saveStartupQuizId?.(id);
         engine.loadLobbyQuiz(updatedQuiz, settings, durations, revision);
         activeStorage = target;
         settingsStorage = targetSettings;

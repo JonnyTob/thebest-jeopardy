@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "quiz": {
+    "id": 100003,
+    "title": "Romjuls Quiz",
+    "coverImage": "media/covers/romjuls-quiz-cover.png"
+  },
+  "gameSetup": {
+    "leaderboardCount": 8,
+    "questionTimerSeconds": 30,
+    "lockoutSeconds": 2,
+    "maxAnswerLength": 20
+  },
+  "questions": [
+    {
+      "id": "a432a31e-e50a-4f97-8e95-09062711ae23",
+      "type": "image",
+      "question": "Fyll inn riktig ord",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 300,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 20,
+      "media": "media/superman-clue.svg",
+      "answer": "Superman"
+    },
+    {
+      "id": "09b789cb-0bb5-4801-8ea1-f3d2a439e9cc",
+      "type": "image",
+      "question": "Hvilken sport",
+      "mode": "type-and-buzz",
+      "fixedPoints": 150,
+      "buzzPoints": 400,
+      "typingSeconds": 10,
+      "media": "media/NOX-AT10-4bdb.png",
+      "answer": "Padel",
+      "reveal": {
+        "effect": "tiles",
+        "durationSeconds": 50,
+        "columns": 7,
+        "rows": 9,
+        "seed": 512
+      }
+    },
+    {
+      "id": "0e8e5a06-59d5-4f2a-b0d8-67e93804c734",
+      "type": "audio",
+      "question": "Hvilket gigantisk spill utgitt 19 november",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 400,
+        "minimumPoints": 200,
+        "dropPoints": 25,
+        "dropEverySeconds": 2,
+        "pointDecayDelaySeconds": 4
+      },
+      "timerSeconds": 20,
+      "media": "media/gta6-music-4d96.mp3",
+      "answer": "GTA6"
+    },
+    {
+      "id": "26804efb-49a6-43c9-a031-d07bae57cb6b",
+      "type": "image",
+      "question": "Hvilken fiktiv planet",
+      "mode": "type-and-buzz",
+      "fixedPoints": 150,
+      "buzzPoints": 400,
+      "typingSeconds": 5,
+      "media": "media/arrakis-d037.png",
+      "answer": "Dune/Arrakis",
+      "reveal": {
+        "effect": "tiles",
+        "durationSeconds": 50,
+        "columns": 7,
+        "rows": 5
+      }
+    },
+    {
+      "id": "288832d5-f4ca-4a02-858a-c882114547a7",
+      "type": "audio",
+      "question": "Hvilken lyd?",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 500,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 5,
+        "pointDecayDelaySeconds": 3
+      },
+      "media": "media/Zipper-bba0.mp3",
+      "answer": "Glidelås",
+      "visualizer": {
+        "enabled": true,
+        "style": "spectrum"
+      },
+      "playback": {}
+    },
+    {
+      "id": "d7d8ae8e-d7cc-4a81-a83b-472e2906e019",
+      "type": "image",
+      "question": "Hvilket land",
+      "mode": "typed",
+      "fixedPoints": 250,
+      "timerSeconds": 12,
+      "media": "media/italy-clue.svg",
+      "answer": "Italie"
+    }
+  ]
+}

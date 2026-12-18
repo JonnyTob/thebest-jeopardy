@@ -426,7 +426,7 @@ awarded points, so use undo first if the scores should be reversed.
 
 ## Questions and media
 
-Use **Quiz library** in the host console to create, edit, load or reload quizzes. New quizzes receive an ID and an empty archive; add and save at least one enabled question before loading them. Editing a quiz does not change the running game. In the lobby, loading or reloading a quiz applies its saved questions and settings, keeps players connected, and resets scores. The selection lasts for the current server session; `server.startupQuizId` (or `QUIZ_ID`) still chooses the quiz at server startup. Set `QUIZ_DATA_DIR` to the archive directory (default `quizzes`). Each quiz lives in `<data directory>/<id>/quiz.json`, with its own files in `<id>/media/`. The ID in the JSON must match the folder name.
+Use **Quiz library** in the host console to create, edit, load or reload quizzes. New quizzes receive an ID and an empty archive; add and save at least one enabled question before loading them. Editing a quiz does not change the running game. In the lobby, loading or reloading a quiz applies its saved questions and settings, keeps players connected, resets scores, and makes that quiz the next startup quiz. `QUIZ_ID` remains a one-run startup override and does not update `settings.json`. Set `QUIZ_DATA_DIR` to the archive directory (default `quizzes`). Each quiz lives in `<data directory>/<id>/quiz.json`, with its own files in `<id>/media/`. The ID in the JSON must match the folder name.
 
 The library can permanently delete a quiz and all files in its folder, including
 media. The currently loaded quiz cannot be deleted. The startup quiz is also

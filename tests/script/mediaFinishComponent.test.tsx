@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { MemoryRouter } from 'react-router-dom';
-import { Media } from '../../src/client/components/Media.js';
+import { containedImageRect, Media } from '../../src/client/components/Media.js';
 import { GameEngine } from '../../src/server/engine.js';
 import type { HostAction, Snapshot } from '../../src/shared/protocol.js';
 import type { Session } from '../../src/client/session.js';
@@ -331,10 +331,10 @@ test('audio and video editor previews mount media, and audio loops using browser
   }
 });
 
-test('tile display actually uncovers tiles during finishing and respects restart', async () => {
+test('tile display actually uncovers tiles in previews, during finishing, and after restart', async () => {
   const question = { ...base.question!, type: 'image' as const };
   let view!: ReactTestRenderer;
-  await act(async () => { view = create(createElement(Media, { state: { ...base, question, revealProgress: 0.25 } })); });
+  await act(async () => { view = create(createElement(Media, { state: { ...base, question, revealProgress: 0.25 }, preview: true })); });
   const uncovered = () => view.root.findAll((node) => node.props.className === 'uncovered').length;
   assert.equal(uncovered(), 1);
   await act(async () => { view.update(createElement(Media, { state: { ...base, question, revealProgress: 0.75 } })); });
@@ -342,6 +342,12 @@ test('tile display actually uncovers tiles during finishing and respects restart
   await act(async () => { view.update(createElement(Media, { state: { ...base, question, mediaVersion: 1, revealProgress: 0 } })); });
   assert.equal(uncovered(), 0);
   await act(async () => { view.unmount(); });
+});
+
+test('image tile cover follows the contained image rather than letterbox space', () => {
+  assert.deepEqual(containedImageRect(1600, 900, 800, 800), { left: 350, top: 0, width: 900, height: 900 });
+  assert.deepEqual(containedImageRect(1600, 900, 1600, 900), { left: 0, top: 0, width: 1600, height: 900 });
+  assert.equal(containedImageRect(0, 900, 800, 800), null);
 });
 
 test('timed phone lockout counts down locally and stays frozen during the buzzer result', async (t) => {

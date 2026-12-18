@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { JsonQuizSettingsStorage, loadGlobalSettings, saveShowMissingAnswerGroup } from '../../src/server/settings.js';
+import { JsonQuizSettingsStorage, loadGlobalSettings, saveShowMissingAnswerGroup, saveStartupQuizId } from '../../src/server/settings.js';
 import { GameEngine } from '../../src/server/engine.js';
 import { randomUUID } from 'node:crypto';
 import { hostCommandSchema, serverSettingsSchema } from '../../src/shared/protocol.js';
@@ -29,6 +29,21 @@ test('no-answer review setting is global, validated and persists without alterin
     writeFileSync(file, '{invalid');
     assert.throws(() => saveShowMissingAnswerGroup(file, true));
     assert.equal(readFileSync(file, 'utf8'), '{invalid');
+  } finally {
+    rmSync(directory, { recursive: true });
+  }
+});
+
+test('last loaded quiz becomes the persisted startup quiz', () => {
+  const directory = mkdtempSync(path.join(tmpdir(), 'quiz-startup-setting-'));
+  const file = path.join(directory, 'settings.json');
+  const config = { branding, server: { port: 3000 }, gameSetup: defaults };
+  try {
+    writeFileSync(file, JSON.stringify(config));
+    saveStartupQuizId(file, 100003);
+    assert.equal(loadGlobalSettings(file, {}).server.startupQuizId, 100003);
+    assert.throws(() => saveStartupQuizId(file, 0));
+    assert.equal(loadGlobalSettings(file, {}).server.startupQuizId, 100003);
   } finally {
     rmSync(directory, { recursive: true });
   }

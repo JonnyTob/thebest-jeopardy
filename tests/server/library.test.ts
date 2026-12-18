@@ -17,7 +17,9 @@ test('library creates, edits and loads a separate quiz while keeping players and
     { id: randomUUID(), type: 'text', mode: 'buzzer', question: 'One', answer: 'Answer' },
   ] }));
   const storage = new ArchiveQuizStorage(root, 100001);
-  const application = await createApp({ storage, quizMediaRoot: storage.mediaRoot, settingsStorage: new ArchiveQuizSettingsStorage(storage), passcode: 'password', serveClient: false });
+  let savedStartupQuizId: number | null = null;
+  const application = await createApp({ storage, quizMediaRoot: storage.mediaRoot, settingsStorage: new ArchiveQuizSettingsStorage(storage),
+    saveStartupQuizId: (id) => { savedStartupQuizId = id; }, passcode: 'password', serveClient: false });
   await new Promise<void>((resolve) => application.httpServer.listen(0, '127.0.0.1', resolve));
   const address = application.httpServer.address();
   assert.ok(address && typeof address !== 'string');
@@ -46,6 +48,7 @@ test('library creates, edits and loads a separate quiz while keeping players and
     player.score = 123;
     assert.equal((await load(100002)).status, 200);
     assert.equal(application.engine.quiz.id, 100002);
+    assert.equal(savedStartupQuizId, 100002);
     assert.equal(application.engine.settings.startPoints, 800);
     assert.equal(application.engine.players.get(player.id)?.score, 0);
     assert.equal(application.engine.players.get(player.id)?.connected, true);

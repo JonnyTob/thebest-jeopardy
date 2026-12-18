@@ -11,12 +11,11 @@ export function previewSnapshot(base: Snapshot, preview: Preview, elapsedMs: num
   const { answer: _answer, ...rawQuestion } = toRuntimeQuestion(preview.question);
   const question = { ...rawQuestion, ...(preview.quizId !== undefined && rawQuestion.media
     ? { media: rawQuestion.media.replace('/media/quiz/', `/media/archive/${preview.quizId}/`) } : {}) };
-  const intro = question.mode === 'type-and-buzz' ? base.serverSettings.typeBuzzAnnouncementSeconds * 1000 : 0;
-  const countdown = intro ? 3000 : 0;
   const deadline = ((question.timerSeconds ?? preview.settings.questionTimerSeconds)
     + (question.mode === 'type-and-buzz' ? question.typingSeconds ?? 0 : 0)) * 1000;
-  const elapsed = Math.max(0, Math.min(elapsedMs - intro - countdown, deadline));
-  const running = elapsedMs >= intro + countdown && elapsedMs - intro - countdown < deadline;
+  // Editor previews focus on the clue; live-game transitions remain unchanged.
+  const elapsed = Math.max(0, Math.min(elapsedMs, deadline));
+  const running = elapsedMs < deadline;
   const { privateAnswer: _privateAnswer, hostSubmissions: _hostSubmissions, ...publicBase } = base;
   return {
     ...publicBase,
@@ -24,9 +23,9 @@ export function previewSnapshot(base: Snapshot, preview: Preview, elapsedMs: num
     question,
     questionIndex: preview.index,
     questionCount: preview.count,
-    phase: elapsedMs < intro ? 'TYPE_BUZZ_INTRO' : elapsedMs < intro + countdown ? 'NEXT_ROUND' : running ? 'QUESTION_OPEN' : 'QUESTION_CLOSED',
-    typeBuzzIntroMs: elapsedMs < intro ? intro - elapsedMs : null,
-    nextRoundCountdownMs: elapsedMs >= intro && elapsedMs < intro + countdown ? intro + countdown - elapsedMs : null,
+    phase: running ? 'QUESTION_OPEN' : 'QUESTION_CLOSED',
+    typeBuzzIntroMs: null,
+    nextRoundCountdownMs: null,
     revealedAnswer: null,
     players: [], leaderboardIds: [], lockedOutIds: [], lockoutRemainingMs: {},
     activePlayerId: null, pointsAtBuzz: null,
@@ -36,7 +35,7 @@ export function previewSnapshot(base: Snapshot, preview: Preview, elapsedMs: num
     revealProgress: Math.min(1, elapsed / ((question.reveal?.durationSeconds ?? 20) * 1000)),
     mediaPositionSeconds: (question.playback?.startSeconds ?? 0) + elapsed / 1000,
     mediaFinishRemainingMs: null, mediaFinishNeedsSkip: false, mediaVersion: 0,
-    submissionCount: 0, submissionsClosed: !running && elapsedMs >= intro + countdown, mySubmitted: false, buzzResult: null, reviewGroup: null,
+    submissionCount: 0, submissionsClosed: !running, mySubmitted: false, buzzResult: null, reviewGroup: null,
     review: null, reviewResultId: null, reviewRemainingMs: null, reviewIndex: 0, reviewCount: 0,
     canUndo: false, scoreEvents: [],
   };

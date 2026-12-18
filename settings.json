@@ -1,12 +1,7 @@
 {
-  "branding": {
-    "name": "Kaboot",
-    "logoText": "K",
-    "tagline": "Buzz in. Get booted."
-  },
   "server": {
     "port": 3000,
-    "startupQuizId": 100001,
+    "startupQuizId": 100003,
     "maxPlayerNameLength": 10,
     "requireAdminPasscode": false,
     "maxPlayers": 80,
@@ -18,6 +13,11 @@
     "audioCueSound": "/media/sounds/beep2.wav",
     "introMusic": "/media/sounds/sonican-flash-quiz-loop-236356.mp3",
     "endMusic": null
+  },
+  "branding": {
+    "name": "Kaboot",
+    "logoText": "K",
+    "tagline": "Buzz in. Get booted."
   },
   "gameSetup": {
     "leaderboardCount": 8,

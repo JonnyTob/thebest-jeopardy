@@ -2,7 +2,7 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { createApp } from './app.js';
 import { ArchiveQuizStorage, ArchiveQuizSettingsStorage } from './storage.js';
-import { loadGlobalSettings, loadStartupRules, saveShowMissingAnswerGroup } from './settings.js';
+import { loadGlobalSettings, loadStartupRules, saveShowMissingAnswerGroup, saveStartupQuizId } from './settings.js';
 
 const settingsFile = path.resolve('settings.json');
 const settings = loadGlobalSettings(settingsFile);
@@ -20,6 +20,8 @@ const application = await createApp({
   settingsStorage: new ArchiveQuizSettingsStorage(storage),
   serverSettings,
   saveShowMissingAnswerGroup: (enabled) => saveShowMissingAnswerGroup(settingsFile, enabled),
+  // QUIZ_ID is an explicit, one-run override and should not rewrite settings.json.
+  saveStartupQuizId: process.env.QUIZ_ID === undefined ? (quizId) => saveStartupQuizId(settingsFile, quizId) : undefined,
   branding: settings.branding,
   startupRules: loadStartupRules(path.resolve('startup-rules.json')),
 });

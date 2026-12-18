@@ -28,7 +28,7 @@ test('Type + buzz introduction explains that the buzzer award replaces the typed
     await act(async () => { view = create(createElement(DisplayScreen, {
       state: game.snapshot(), connected: true, receivedAt: 0, preview: true,
     })); });
-    assert.match(textOf(view.root), /a correct buzz replaces your typed award/);
+    assert.match(textOf(view.root), /first correct buzz earn the most points/i);
   } finally {
     if (view) await act(async () => { view.unmount(); });
   }

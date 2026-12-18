@@ -7,21 +7,49 @@ export function Media({ state, preview = false }: { state: Snapshot; preview?: b
   const question = state.question;
   if (!question) return null;
   if (question.type === 'text') return <div className="text-clue">{question.text || question.question}</div>;
-  if (question.type === 'image') return <ImageClue key={question.id} question={question} progress={preview ? 1 : state.revealProgress} />;
+  if (question.type === 'image') return <ImageClue key={question.id} question={question} progress={state.revealProgress} />;
   return <Playback key={question.id} state={state} question={question} preview={preview} />;
 }
 
+export function containedImageRect(containerWidth: number, containerHeight: number, imageWidth: number, imageHeight: number) {
+  if (!containerWidth || !containerHeight || !imageWidth || !imageHeight) return null;
+  const scale = Math.min(containerWidth / imageWidth, containerHeight / imageHeight);
+  const width = imageWidth * scale;
+  const height = imageHeight * scale;
+  return { left: (containerWidth - width) / 2, top: (containerHeight - height) / 2, width, height };
+}
+
 function ImageClue({ question, progress }: { question: PublicQuestion; progress: number }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
+  const [imageRect, setImageRect] = useState<ReturnType<typeof containedImageRect>>(null);
   const reveal = question.reveal;
-  const count = (reveal?.columns ?? 8) * (reveal?.rows ?? 6);
+  const columns = reveal?.columns ?? 8;
+  const rows = reveal?.rows ?? 6;
+  const count = columns * rows;
   const order = useMemo(() => tileOrder(count, reveal?.seed ?? 814), [count, reveal?.seed]);
   const visible = new Set(order.slice(0, Math.floor(progress * count)));
-  return <div className="image-clue">
-    <img src={question.media} alt="Quiz image clue" onError={() => setError(true)} />
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !naturalSize) return;
+    const updateRect = () => {
+      const bounds = container.getBoundingClientRect();
+      setImageRect(containedImageRect(bounds.width, bounds.height, naturalSize.width, naturalSize.height));
+    };
+    updateRect();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updateRect);
+    observer?.observe(container);
+    return () => observer?.disconnect();
+  }, [naturalSize]);
+  return <div className="image-clue" ref={containerRef}>
+    <img src={question.media} alt="Quiz image clue" onLoad={(event) => {
+      setError(false);
+      setNaturalSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight });
+    }} onError={() => setError(true)} />
     {error ? <div className="media-error" role="alert">Image could not be loaded. Check the local media file.</div>
       : reveal?.effect === 'tiles' && <div className="tile-cover" aria-hidden="true"
-        style={{ gridTemplateColumns: `repeat(${reveal.columns}, 1fr)`, gridTemplateRows: `repeat(${reveal.rows}, 1fr)` }}>
+        style={{ ...(imageRect ?? {}), gridTemplateColumns: `repeat(${columns}, 1fr)`, gridTemplateRows: `repeat(${rows}, 1fr)` }}>
         {order.map((_, index) => <div key={index} className={visible.has(index) ? 'uncovered' : ''} />)}
       </div>}
   </div>;
