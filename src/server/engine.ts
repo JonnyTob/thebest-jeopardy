@@ -312,8 +312,7 @@ export class GameEngine {
     this.require(this.elapsed() < this.submissionDeadline(), 'Buzzers are closed. The timer has ended.');
     this.require(this.quiz.questions[this.clue.questionIndex]?.mode !== 'typed', 'This question requires a typed answer.');
     const question = this.quiz.questions[this.clue.questionIndex];
-    this.require(question?.mode !== 'type-and-buzz' || this.clue.submissionsClosed || this.elapsed() >= (question.typingSeconds ?? 0) * 1000
-      || this.clue.submissions.some((entry) => entry.playerId === playerId),
+    this.require(question?.mode !== 'type-and-buzz' || this.clue.submissionsClosed || this.elapsed() >= (question.typingSeconds ?? 0) * 1000,
       'Buzzing opens after the typing window.');
     this.require(!this.isLockedOut(playerId), this.settings.lockoutSeconds > 0
       ? 'You are locked out until your countdown ends.' : 'You are locked out for this question.');

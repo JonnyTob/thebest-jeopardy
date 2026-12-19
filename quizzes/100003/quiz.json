@@ -28,7 +28,7 @@
       "timerSeconds": 20,
       "media": "media/superman-clue.svg",
       "answer": "Superman",
-      "enabled": false
+      "enabled": true
     },
     {
       "id": "09b789cb-0bb5-4801-8ea1-f3d2a439e9cc",
@@ -51,7 +51,7 @@
     {
       "id": "0e8e5a06-59d5-4f2a-b0d8-67e93804c734",
       "type": "audio",
-      "question": "Hvilket gigantisk spill utgitt 19 november",
+      "question": "Spill utgitt 19 november",
       "mode": "typed",
       "pointMode": "decay",
       "pointDecay": {
@@ -85,7 +85,7 @@
     {
       "id": "288832d5-f4ca-4a02-858a-c882114547a7",
       "type": "audio",
-      "question": "Hvilken lyd?",
+      "question": "Hvilken lyd",
       "mode": "typed",
       "pointMode": "decay",
       "pointDecay": {
@@ -106,7 +106,7 @@
           "increaseSeconds": 0
         }
       },
-      "enabled": false
+      "enabled": true
     },
     {
       "id": "d7d8ae8e-d7cc-4a81-a83b-472e2906e019",
@@ -117,7 +117,69 @@
       "timerSeconds": 12,
       "media": "media/italy-clue.svg",
       "answer": "Italie",
-      "enabled": false
+      "enabled": true
+    },
+    {
+      "id": "265590f7-d092-479f-aeae-5f05813ee460",
+      "type": "audio",
+      "question": "Hvilken lyd",
+      "mode": "type-and-buzz",
+      "fixedPoints": 150,
+      "buzzPoints": 400,
+      "typingSeconds": 8,
+      "timerSeconds": 25,
+      "media": "media/Formula-1-sound-aae9.mp3",
+      "answer": "Formula 1",
+      "visualizer": {
+        "enabled": true,
+        "style": "spectrum"
+      }
+    },
+    {
+      "id": "869c6e7f-5f13-4651-b370-f2280467bfd2",
+      "type": "image",
+      "question": "Navn på kjøretøy",
+      "mode": "typed",
+      "fixedPoints": 350,
+      "timerSeconds": 18,
+      "media": "media/Battle-Bus-8a96.png",
+      "answer": "Battle Bus"
+    },
+    {
+      "id": "9541476c-6f25-4b27-ac28-b4f361dd14d2",
+      "type": "image",
+      "question": "Hva er dette",
+      "mode": "buzzer",
+      "pointDecay": {
+        "startPoints": 500,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 4,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 50,
+      "media": "media/popcorn-c65a.png",
+      "answer": "Popcorn",
+      "reveal": {
+        "effect": "tiles",
+        "durationSeconds": 50
+      }
+    },
+    {
+      "id": "ea04e689-4d9b-4265-8456-14c95e981262",
+      "type": "audio",
+      "question": "Navn artist",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 400,
+        "minimumPoints": 100,
+        "dropPoints": 30,
+        "dropEverySeconds": 2.5,
+        "pointDecayDelaySeconds": 3
+      },
+      "media": "media/faded-c62f.mp3",
+      "answer": "Alan Walker"
     }
   ]
 }

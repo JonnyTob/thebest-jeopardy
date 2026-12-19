@@ -42,6 +42,7 @@ test('a correct buzzer winner is excluded from typed review while other answers 
   const { game, alice, bob, command, advance } = setup();
   const instance = game.snapshot().questionInstanceId!;
   game.submitAnswer(alice.id, instance, 'Secret');
+  assert.throws(() => game.buzz(alice.id), /typing window/);
   assert.throws(() => game.buzz(bob.id), /typing window/);
   advance(10000);
   game.submitAnswer(bob.id, instance, 'Secret');
@@ -78,6 +79,7 @@ test('undoing a correct buzz restores the winner to typed review, even after the
   const instance = game.snapshot().questionInstanceId!;
   game.submitAnswer(alice.id, instance, 'Secret');
   game.submitAnswer(bob.id, instance, 'Secret');
+  advance(10000);
   game.buzz(alice.id);
   command({ type: 'judge', correct: true });
   assert.deepEqual(game.snapshot(true).hostSubmissions?.map((entry) => entry.playerId), [bob.id]);
@@ -102,6 +104,7 @@ test('a lone correct buzzer winner leaves an empty typed review and can advance'
   time += 3000; game.tick();
   time += START_COUNTDOWN_MS; game.tick();
   game.submitAnswer(player.id, game.snapshot().questionInstanceId!, 'Secret');
+  time += 10000; game.tick();
   game.buzz(player.id);
   command({ type: 'judge', correct: true });
   assert.equal(game.snapshot().submissionCount, 1);
@@ -139,9 +142,11 @@ test('the correct buzzer winner is excluded from the missing-answer group and un
   assert.equal(game.snapshot(true).scoreEvents.length, 1);
 });
 
-test('a player can buzz immediately after typing; others can buzz after a wrong ruling', () => {
+test('a player who typed must wait for buzzing to open; others can buzz after a wrong ruling', () => {
   const { game, alice, bob, command, advance } = setup();
   game.submitAnswer(alice.id, game.snapshot().questionInstanceId!, 'Secret');
+  assert.throws(() => game.buzz(alice.id), /typing window/);
+  advance(10000);
   game.buzz(alice.id);
   assert.equal(game.snapshot().phase, 'ANSWERING');
   command({ type: 'judge', correct: false });
@@ -160,6 +165,7 @@ test('odd buzzer rewards deduct half rounded up to a whole point', () => {
   time += 3000; game.tick();
   time += START_COUNTDOWN_MS; game.tick();
   game.submitAnswer(player.id, game.snapshot().questionInstanceId!, 'Answer');
+  time += 10000; game.tick();
   game.buzz(player.id);
   command({ type: 'judge', correct: false });
   assert.equal(player.score, -251);
@@ -184,7 +190,7 @@ test('combined decaying buzzer points start after the typing window and freeze a
   assert.equal(player.score, -325);
 });
 
-test('an early buzz starts decay for later buzzes after the wrong-answer hold', () => {
+test('buzzing starts decay for later buzzes after the wrong-answer hold', () => {
   let time = 0;
   const question = { ...quiz.questions[0], pointMode: 'decay' as const, buzzPoints: undefined,
     pointDecay: { startPoints: 800, minimumPoints: 200, dropPoints: 100, dropEverySeconds: 2, pointDecayDelaySeconds: 0 } };
@@ -193,8 +199,8 @@ test('an early buzz starts decay for later buzzes after the wrong-answer hold', 
   const bob = game.join({ name: 'Bob', avatarId: 'cat' });
   game.command({ id: randomUUID(), revision: game.revision, action: { type: 'start' } });
   time += 3000; game.tick(); time += START_COUNTDOWN_MS; game.tick();
-  time += 1000;
   game.submitAnswer(alice.id, game.snapshot().questionInstanceId!, 'Answer');
+  time += 10000;
   game.buzz(alice.id);
   assert.equal(game.snapshot().pointsAtBuzz, 800);
   game.command({ id: randomUUID(), revision: game.revision, action: { type: 'judge', correct: false } });
