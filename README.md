@@ -35,6 +35,13 @@ passcode** for the private console. Do not share it with players.
 | `/display` | TV clue, buzzer sidebar, and a single-row top-player leaderboard |
 | `/play` | Phone nickname/avatar selection, personal score/rank, and buzzer |
 
+### Local production tools
+
+| Tool | Use |
+| --- | --- |
+| [Shotcut](https://www.shotcut.org/) | Edit video clips for quiz media |
+| [Audacity](https://www.audacityteam.org/) | Record and edit audio clues, music, and sound effects |
+
 For a production build (recommended for quiz night):
 
 ```sh
