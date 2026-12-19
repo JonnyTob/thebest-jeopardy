@@ -36,13 +36,19 @@ function wrapped(value: Session, child: ReactNode) {
   return createElement(MemoryRouter, null, createElement(SessionContext.Provider, { value }, child));
 }
 
-test('TV startup screens show a live player panel, Wi-Fi only when published, and configured rules', () => {
+test('TV keeps published Wi-Fi above the lobby join code', () => {
   const { game, send } = setup();
   game.join({ name: 'Alice', avatarId: 'fox' });
   const render = () => renderToStaticMarkup(wrapped(session(game.snapshot()),
     createElement(DisplayScreen, { state: game.snapshot(), connected: true, receivedAt: 0 })));
   let html = render();
-  assert.match(html, /Bring everyone into the game/);
+  assert.match(html, /WELCOME TO KABOOT<\/h1><strong>Buzz in\. Get booted\.<\/strong>/);
+  assert.match(html, /Svarfeltet på mobilen/);
+  assert.match(html, /Send svar/);
+  assert.match(html, /Den grønne BUZZ-knappen på mobilen/);
+  assert.match(html, /sier du svaret høyt/);
+  assert.equal(html.match(/Feil svar gir poengtrekk\./g)?.length, 2);
+  assert.doesNotMatch(html, /Bring everyone into the game|Play together on the big screen/);
   assert.match(html, /Alice/);
   assert.match(html, /1 <small>joined/);
   assert.doesNotMatch(html, /Join from your phone/);
@@ -55,13 +61,12 @@ test('TV startup screens show a live player panel, Wi-Fi only when published, an
   assert.match(html, /Join from your phone/);
   send({ type: 'nextStartup' });
   html = render();
-  assert.match(html, /How this quiz works/);
-  assert.match(html, /A wrong buzz loses half and locks you out/);
-  assert.doesNotMatch(html, /shared password|Guest network|Join from your phone|SECRET CLUE/);
-  send({ type: 'nextStartup' });
-  html = render();
+  assert.doesNotMatch(html, /Slik svarer du på mobilen/);
   assert.match(html, /WELCOME TO THE SHOW/);
-  assert.doesNotMatch(html, /Bring everyone into the game|shared password/);
+  assert.doesNotMatch(html, /WELCOME TO KABOOT/);
+  assert.match(html, /lobby-wifi.*Guest network.*shared password.*join-link/s);
+  send({ type: 'hideWifi' });
+  assert.doesNotMatch(render(), /Guest network|shared password/);
 });
 
 test('host sees forward-only startup actions and publishes Wi-Fi without starting the quiz', async () => {
@@ -76,7 +81,8 @@ test('host sees forward-only startup actions and publishes Wi-Fi without startin
   const button = (text: string) => view.root.findAllByType('button').find((node) => node.children.join('').includes(text));
   try {
     await render();
-    assert.ok(button('Show rules'));
+    assert.equal(button('Show rules'), undefined);
+    assert.ok(button('Show lobby'));
     assert.equal(button('Start quiz'), undefined);
     const inputs = view.root.findAllByType('input');
     const network = inputs.find((node) => node.props.maxLength === 100 && node.props.type !== 'password')!;
@@ -88,14 +94,14 @@ test('host sees forward-only startup actions and publishes Wi-Fi without startin
     send({ type: 'showWifi', network: 'Guests', password: 'abc' });
     await render();
     assert.ok(button('Hide Wi-Fi details'));
-    await act(async () => { button('Show rules')!.props.onClick(); });
+    await act(async () => { button('Show lobby')!.props.onClick(); });
     assert.deepEqual(actions[1], { type: 'nextStartup' });
     send({ type: 'nextStartup' }); await render();
-    assert.ok(button('Show lobby'));
+    assert.equal(button('Show lobby'), undefined);
     assert.equal(button('Back'), undefined);
-    assert.equal(button('Start quiz'), undefined);
-    send({ type: 'nextStartup' }); await render();
     assert.ok(button('Start quiz'));
+    assert.ok(button('Publish Wi-Fi details'));
+    assert.ok(button('Hide Wi-Fi details'));
     assert.equal(button('Show rules'), undefined);
     await act(async () => { button('Start quiz')!.props.onClick(); });
     assert.deepEqual(actions[2], { type: 'start' });
@@ -132,9 +138,9 @@ test('startup join QR and address follow the selected LAN address inside the Wi-
     assert.equal(wifi.findByType('h3').children.join(''), 'Join from your phone');
     assert.equal(wifi.findByProps({ className: 'join-url' }).props.href, 'http://example.test/play');
     const players = view.root.findByType('aside');
-    assert.equal(players.findAllByType('img').length, 0);
-    assert.equal(players.findAllByType('h3').length, 0);
-    assert.equal(players.findAllByProps({ className: 'join-url' }).length, 0);
+    assert.equal(players.findByProps({ 'aria-label': 'Wi-Fi details' }), wifi);
+    assert.equal(players.findByType('img'), firstImage);
+    assert.equal(view.root.findByProps({ className: 'panel startup-main' }).findAllByType('img').length, 0);
     await act(async () => { view.update(wrapped({ ...currentSession, joinUrl: 'http://example.test:3000/play' },
       createElement(DisplayScreen, { state, connected: true, receivedAt: 0 }))); });
     assert.equal(view.root.findByProps({ 'aria-label': 'Wi-Fi details' })
@@ -148,13 +154,7 @@ test('startup join QR and address follow the selected LAN address inside the Wi-
       createElement(DisplayScreen, { state: hidden, connected: true, receivedAt: 0 }))); });
     assert.equal(view.root.findAllByProps({ 'aria-label': 'Wi-Fi details' }).length, 0);
     assert.equal(view.root.findAllByProps({ className: 'join-url' }).length, 0);
-    send({ type: 'nextStartup' });
-    const rules = game.snapshot();
-    await act(async () => { view.update(wrapped({ ...currentSession, state: rules },
-      createElement(DisplayScreen, { state: rules, connected: true, receivedAt: 0 }))); });
-    assert.equal(view.root.findAllByProps({ 'aria-label': 'Wi-Fi details' }).length, 0);
     assert.equal(view.root.findByType('aside').findAllByType('img').length, 0);
-    assert.equal(view.root.findAllByProps({ className: 'join-url' }).length, 0);
   } finally {
     if (view) await act(async () => { view.unmount(); });
   }

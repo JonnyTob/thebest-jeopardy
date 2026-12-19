@@ -170,7 +170,7 @@ own media folder; the quiz editor manages those files separately.
     `/media/shared/beep.mp3`; the current configuration uses `/media/shared/beep2.wav`.
     Set it to `null` to start audio clues immediately.
   - `introMusic`: optional local WAV, MP3, OGG or M4A path played in a loop on
-    the TV during the welcome, rules and lobby screens. The configured track is
+    the TV during the welcome and lobby screens. The configured track is
     `/media/shared/sonican-flash-quiz-loop-236356.mp3`; set it to `null` to
     disable it. Music stops when the host starts the quiz countdown.
     Browser autoplay may require clicking **Enable TV sounds** on the TV.
@@ -224,8 +224,8 @@ None of the server-only options can be saved in a per-quiz override file.
    Keep `/admin` on the laptop.
 2. Connect phones to the same Wi-Fi. Allow the server port through the laptop's
    firewall; disable wireless client isolation if devices cannot reach each other.
-3. Share the **LAN** `/play` address or join QR code shown in the welcome
-   screen's published Wi-Fi panel or in the lobby. `localhost`
+3. Share the **LAN** `/play` address or join QR code shown in the published
+  Wi-Fi panel on the welcome screen or in the lobby. `localhost`
    on a phone refers to the phone, not the laptop. If the laptop has multiple
    network interfaces, select the Wi-Fi/LAN address rather than a VPN or virtual
    adapter. For remote VS Code environments, use an address reachable by players.
@@ -242,25 +242,25 @@ The TV starts on a welcome screen with player names and a live joined count.
 Players can join throughout the startup sequence. In **Live game**,
 the host can enter a Wi-Fi network and optional password and select **Publish
 Wi-Fi details** to show them, the game-join QR code and the game-join address
-together on the TV; **Hide Wi-Fi details** removes the panel. Players connect
+together below the player list in the TV's right panel. Published Wi-Fi details
+stay visible above the lobby QR code. The host can publish or hide them on
+either screen. Players connect
 to the displayed Wi-Fi network manually, then scan the QR code or enter the
 address to join the game. The QR code follows the LAN address selected by the
 host and does not connect phones to Wi-Fi.
-They are kept in memory only, cleared when advancing or restarting, and are not
+Wi-Fi details are kept in memory only, cleared when hidden, starting the quiz
+or restarting, and are not
 sent to player phones. **Anyone viewing the TV or its display connection can
 see published credentials**, so use a guest network and a trusted private LAN.
 The application uses HTTP, not encrypted transport.
 
-Select **Show rules**, then **Show lobby**. The steps advance only when the host
-chooses and do not go backward. The existing lobby and **Start quiz** button
-follow; starting the quiz then runs the existing countdown and, when applicable,
+The welcome screen includes the illustrated [answer guide](./src/client/components/AnswerGuide.tsx).
+Select **Show lobby** to go directly to the lobby, then **Start quiz** to run the countdown and, when applicable,
 the Type + buzz introduction. Direct integrations using the existing host
 `start` command can still start immediately for backward compatibility.
 
-Edit [startup-rules.json](./startup-rules.json) to change the global rules shown
-on the TV. Supply a title (1-100 characters) and 1-10 rule strings (up to 180
-characters each), then restart the server. Invalid or missing rules files stop
-startup with an error. Rules apply to every quiz and are not saved per quiz.
+The server still validates [startup-rules.json](./startup-rules.json) at startup
+for compatibility, but the TV no longer displays a separate rules screen.
 
 Use a trusted private LAN, not an exposed public internet deployment: this POC
 uses HTTP without TLS. The host passcode and player reconnect tokens are bearer
@@ -796,7 +796,7 @@ npm run simulate-players -- --count 8
 ```
 
 The simulated players join over a short random interval, then submit placeholder
-typed answers and buzz when eligible. Advance the welcome and rules screens and
+typed answers and buzz when eligible. Select **Show lobby** and
 start the quiz in `/admin`; the host still judges answers and advances the game.
 Press Ctrl+C to disconnect the simulated players. Their names and scores remain
 until removed by the host or the server restarts. Use `--url http://localhost:3001`

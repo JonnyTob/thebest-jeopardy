@@ -188,7 +188,7 @@ export const startupRulesSchema = z.object({
   rules: z.array(z.string().trim().min(1).max(180)).min(1).max(10),
 }).strict();
 export type StartupRules = z.infer<typeof startupRulesSchema>;
-export type StartupStep = 'welcome' | 'rules' | 'lobby';
+export type StartupStep = 'welcome' | 'lobby';
 export interface WifiInfo { network: string; password: string }
 export type Phase = 'LOBBY' | 'STARTING' | 'NEXT_ROUND' | 'TYPE_BUZZ_INTRO' | 'QUESTION_OPEN' | 'ANSWERING' | 'BUZZ_RESULT' | 'MEDIA_FINISH' | 'QUESTION_CLOSED' | 'REVIEW_GROUP' | 'REVIEW' | 'REVIEW_COMPLETE' | 'ANSWER_REVEALED' | 'GAME_FINISHED';
 export interface BuzzResult {

@@ -468,18 +468,17 @@ export class GameEngine {
     const action = command.action;
     switch (action.type) {
       case 'showWifi':
-        this.require(this.clue.phase === 'LOBBY' && this.startupStep === 'welcome', 'Show Wi-Fi details on the welcome screen.');
+        this.require(this.clue.phase === 'LOBBY', 'Show Wi-Fi details before the quiz starts.');
         this.require(action.network.trim().length > 0 && action.network.trim().length <= 100 && action.password.length <= 100, 'Enter a valid Wi-Fi network name and password.');
         this.wifi = { network: action.network.trim(), password: action.password };
         break;
       case 'hideWifi':
-        this.require(this.clue.phase === 'LOBBY' && this.startupStep === 'welcome', 'Hide Wi-Fi details on the welcome screen.');
+        this.require(this.clue.phase === 'LOBBY', 'Hide Wi-Fi details before the quiz starts.');
         this.wifi = null;
         break;
       case 'nextStartup':
         this.require(this.clue.phase === 'LOBBY' && this.startupStep !== 'lobby', 'The startup sequence is already complete.');
-        this.startupStep = this.startupStep === 'welcome' ? 'rules' : 'lobby';
-        this.wifi = null;
+        this.startupStep = 'lobby';
         break;
       case 'setup':
         this.require(this.clue.phase === 'LOBBY', 'Setup can only change in the lobby.');

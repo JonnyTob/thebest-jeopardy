@@ -40,7 +40,7 @@ test('simulated player submits after the host advances startup and opens a quest
   try {
     await waitFor(() => output.includes('1 players joined and connected'));
     assert.equal(app.engine.snapshot().phase, 'LOBBY');
-    for (let i = 0; i < 2; i++) app.engine.command({ id: randomUUID(), revision: app.engine.revision, action: { type: 'nextStartup' } });
+    app.engine.command({ id: randomUUID(), revision: app.engine.revision, action: { type: 'nextStartup' } });
     app.engine.command({ id: randomUUID(), revision: app.engine.revision, action: { type: 'start' } });
     await waitFor(() => app.engine.snapshot().submissionCount === 1);
     await waitFor(() => output.includes('submitted'));

@@ -61,9 +61,8 @@ export function PlayPage() {
     <SessionError />
     {!player ? <form className="panel join-form" onSubmit={submit}>
       <span className="eyebrow">YOUR BUZZER AWAITS</span><h1>Join the game</h1>
-      <p>No account. Just a name and a little confidence.</p>
-      <label>Your nickname{maxPlayerNameLength && ` (max ${maxPlayerNameLength} letters)`}<input autoComplete="nickname" maxLength={maxPlayerNameLength} required value={name}
-        onChange={(event) => setName(event.target.value)} placeholder="What should we call you?" /></label>
+      <label>Ditt navn{maxPlayerNameLength && ` (maks ${maxPlayerNameLength} bokstaver)`}<input autoComplete="nickname" maxLength={maxPlayerNameLength} required value={name}
+        onChange={(event) => setName(event.target.value)} placeholder="Hvem er du?" /></label>
       {full && <p className="notice" role="status">The game is full ({state?.serverSettings.maxPlayers} players maximum). Ask the host to remove an unused player.</p>}
       <fieldset><legend>Choose your avatar</legend><div className="avatar-picker">
         {avatars.map((id) => <button type="button" key={id} className={avatar === id ? 'selected' : ''}

@@ -1,6 +1,7 @@
 import { useAnimatedState, useSession } from '../session';
 import { Avatar, Brand, Connection, JoinLink, QuizName, SessionError, buzzerLabel, nextRoundCountdownText } from '../components/Common';
 import { QuestionClue } from '../components/QuestionClue';
+import { AnswerGuide } from '../components/AnswerGuide';
 import { QuizCover } from '../components/QuizCover';
 import { CountdownSound } from '../components/CountdownSound';
 import { FinalResults } from '../components/FinalResults';
@@ -66,31 +67,29 @@ function DisplayScreenContent({ state, connected, receivedAt, preview }: {
 
   if (!preview && lobby && state.startupStep !== 'lobby') return <main className="tv-shell startup-screen">
     <header className="tv-header"><Brand /><QuizName title={state.settings.title} id={state.quizId} />
-      <span className="question-counter">{state.startupStep === 'welcome' ? 'WELCOME' : 'HOW TO PLAY'}</span></header>
+      <span className="question-counter">WELCOME</span></header>
     {!connected && <div className="tv-offline" role="alert">Connection lost. Waiting to reconnect.</div>}
     <div className="tv-errors"><SessionError /></div>
     <section className="startup-layout">
       <div className="panel startup-main">
-        {state.startupStep === 'welcome' ? <><span className="eyebrow">WELCOME TO {branding.name.toUpperCase()}</span>
-          <h1>Bring everyone into the game.</h1>
-          <p>Play together on the big screen, answer on your phone, and buzz in for your moment.</p>
-          <strong>{branding.tagline}</strong>
-          {state.wifi && <section className="startup-wifi" aria-label="Wi-Fi details">
-            <div><span className="eyebrow">CONNECT TO WI-FI</span>
-              <p>Network: <strong>{state.wifi.network}</strong></p>
-              {state.wifi.password && <p>Password: <strong>{state.wifi.password}</strong></p>}</div>
-            <div className="startup-wifi-join">
-              <JoinLink compact minimal />
-            </div>
-          </section>}</> : <><span className="eyebrow">BEFORE WE BEGIN</span>
-          <h1>{state.startupRules.title}</h1>
-          <ol className="startup-rules">{state.startupRules.rules.map((rule, index) => <li key={index}>{rule}</li>)}</ol></>}
+        <header className="startup-welcome">
+          <h1 className="eyebrow">WELCOME TO {branding.name.toUpperCase()}</h1>
+          {branding.tagline && <strong>{branding.tagline}</strong>}
+        </header>
+        <AnswerGuide />
       </div>
       <aside className="panel startup-players"><span className="eyebrow">PLAYERS JOINING</span>
         <div className="startup-count" role="status" aria-live="polite">{state.players.length} <small>joined</small></div>
         <p>{state.players.filter((player) => player.connected).length} connected</p>
         <ul>{state.players.map((player) => <li key={player.id}><Avatar id={player.avatarId} />
           <span>{player.name}</span>{!player.connected && <small>offline</small>}</li>)}</ul>
+        {state.wifi && <section className="startup-wifi" aria-label="Wi-Fi details">
+          <div><span className="eyebrow">CONNECT TO WI-FI</span>
+            <p>Network: <strong>{state.wifi.network}</strong></p>
+            {state.wifi.password && <p>Password: <strong>{state.wifi.password}</strong></p>}
+          </div>
+          <div className="startup-wifi-join"><JoinLink compact minimal /></div>
+        </section>}
       </aside>
     </section>
   </main>;
@@ -120,7 +119,13 @@ function DisplayScreenContent({ state, connected, receivedAt, preview }: {
           <span>{combined ? 'BUZZER POINTS' : buzzerPointMode(state.question) === 'fixed' ? 'FIXED POINTS' : 'TIMED POINTS'}</span><strong>{state.currentPoints.toLocaleString()} <small>pts</small></strong>
           {combined && <span>TYPE FOR {state.question.fixedPoints} POINTS</span>}
         </section>}
-        {lobby ? <div className="lobby-join"><JoinLink compact /></div>
+        {lobby ? <div className="lobby-join">
+          {state.wifi && <section className="lobby-wifi" aria-label="Wi-Fi details">
+            <div>Wi-Fi: <strong>{state.wifi.network}</strong></div>
+            {state.wifi.password && <div>Password: <strong>{state.wifi.password}</strong></div>}
+          </section>}
+          <JoinLink compact minimal={!!state.wifi} />
+        </div>
           : active ? <div className="answering-player"><Avatar id={active.avatarId} /><h2>{active.name}</h2>
           {state.buzzResult ? <><strong className={state.buzzResult.correct ? 'positive' : 'negative'}>
             {state.buzzResult.delta > 0 ? '+' : ''}{state.buzzResult.delta} points</strong>
