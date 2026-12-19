@@ -51,7 +51,7 @@
     {
       "id": "0e8e5a06-59d5-4f2a-b0d8-67e93804c734",
       "type": "audio",
-      "question": "Spill utgitt 19 november",
+      "question": "Etterlengtet spill nylig utgitt",
       "mode": "typed",
       "pointMode": "decay",
       "pointDecay": {
@@ -63,7 +63,7 @@
       },
       "timerSeconds": 20,
       "media": "media/gta6-music-4d96.mp3",
-      "answer": "GTA6"
+      "answer": "GTA 6"
     },
     {
       "id": "26804efb-49a6-43c9-a031-d07bae57cb6b",
@@ -116,7 +116,7 @@
       "fixedPoints": 250,
       "timerSeconds": 12,
       "media": "media/italy-clue.svg",
-      "answer": "Italie",
+      "answer": "Italia",
       "enabled": true
     },
     {
@@ -168,7 +168,7 @@
     {
       "id": "ea04e689-4d9b-4265-8456-14c95e981262",
       "type": "audio",
-      "question": "Navn artist",
+      "question": "Navn på artist",
       "mode": "typed",
       "pointMode": "decay",
       "pointDecay": {
@@ -180,6 +180,23 @@
       },
       "media": "media/faded-c62f.mp3",
       "answer": "Alan Walker"
+    },
+    {
+      "id": "ae9762b2-4171-4977-b22e-478f9427dab4",
+      "type": "image",
+      "question": "Hva er jeg?",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 450,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 20,
+      "media": "media/mercedes-clue.svg",
+      "answer": "Mercedes"
     }
   ]
 }
