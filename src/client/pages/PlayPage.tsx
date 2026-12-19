@@ -19,7 +19,9 @@ export function PlayPage() {
   const answering = !!playerId && state?.phase === 'ANSWERING' && state.activePlayerId === playerId;
   const open = state?.phase === 'QUESTION_OPEN' && !state.paused;
   const combined = state?.question?.mode === 'type-and-buzz';
-  const typingOnly = combined && !state?.mySubmitted && !state?.submissionsClosed && (state?.clueElapsedMs ?? 0) < (state?.question?.typingSeconds ?? 0) * 1000;
+  const typingRemainingMs = combined && !state.submissionsClosed
+    ? (state.question?.typingSeconds ?? 0) * 1000 - state.clueElapsedMs : 0;
+  const typingOnly = typingRemainingMs > 0;
   const buzzerQuestion = (state?.question?.mode === 'buzzer' || combined)
     && !['LOBBY', 'STARTING', 'NEXT_ROUND', 'TYPE_BUZZ_INTRO', 'GAME_FINISHED', 'REVIEW', 'REVIEW_GROUP'].includes(state!.phase);
   const canBuzz = buzzerQuestion && connected && open && !typingOnly && !lockedOut && !!player && !pending;
@@ -46,8 +48,11 @@ export function PlayPage() {
   }
   else if (state?.phase === 'ANSWERING') { status = 'Someone is answering'; detail = 'Hold tight. Buzzers may reopen after the ruling.'; }
   else if (state?.paused) { status = 'Host paused'; detail = 'Take a breath. We will be right back.'; }
-  else if (open && typingOnly) { status = 'Type first'; detail = `Buzzing opens in ${countdownSeconds((state?.question?.typingSeconds ?? 0) * 1000 - (state?.clueElapsedMs ?? 0))}s.`; }
-  else if (open) { status = 'Buzz open'; detail = combined && !state?.submissionsClosed ? 'Type or buzz. Typing closes on the first buzz.' : 'Know it? Buzz, then answer out loud.'; }
+  else if (open && typingOnly) {
+    status = state.mySubmitted ? 'Get ready to buzz' : 'Type first';
+    detail = `Buzzing opens in ${countdownSeconds(typingRemainingMs)}s.`;
+  }
+  else if (open) { status = 'Buzz open'; detail = combined && !state.mySubmitted && !state.submissionsClosed ? 'Type or buzz. Typing closes on the first buzz.' : 'Know it? Buzz, then answer out loud.'; }
   else if (state && ['QUESTION_CLOSED', 'ANSWER_REVEALED'].includes(state.phase)) { status = 'Question closed'; detail = 'Eyes on the TV. The next clue is coming.'; }
 
   function submit(event: FormEvent) {
@@ -126,7 +131,7 @@ function TypedAnswer({ state }: { state: Snapshot }) {
     <h2>{state.mySubmitted ? 'Answer submitted' : open ? 'Your answer' : state.paused ? 'Host paused' : 'Submissions closed'}</h2>
     {(state.phase === 'QUESTION_OPEN' || state.phase === 'QUESTION_CLOSED') && <p>Time remaining: {remaining}s</p>}
     {state.mySubmitted ? <p>Your answer is locked in. {combined && state.phase === 'QUESTION_OPEN' && !state.paused
-      ? 'Buzz if eligible.' : 'Watch the TV for review.'}</p>
+      ? 'Check the buzzer below.' : 'Watch the TV for review.'}</p>
       : open ? <form onSubmit={submit}><label>Type your answer
         <input value={answer} maxLength={state.settings.maxAnswerLength} required
           onChange={(event) => setAnswer(event.target.value)} autoComplete="off" /></label>

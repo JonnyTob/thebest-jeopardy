@@ -95,8 +95,8 @@ own media folder; the quiz editor manages those files separately.
     "maxPlayers": 12,
     "typeBuzzAnnouncementSeconds": 3,
     "countdownSound": "/media/shared/countdown-beep.wav",
-    "reviewCorrectSound": "/media/shared/points-won.wav",
-    "reviewWrongSound": "/media/shared/points-lost.wav",
+    "reviewCorrectSound": "/media/shared/point-win.mp3",
+    "reviewWrongSound": "/media/shared/point-lost.mp3",
     "audioCueSound": "/media/shared/beep2.wav",
     "introMusic": "/media/shared/sonican-flash-quiz-loop-236356.mp3",
     "endMusic": "/media/shared/podium-music.mp3",
@@ -160,9 +160,9 @@ own media folder; the quiz editor manages those files separately.
   - `countdownSound`: local WAV path for the TV countdown beep, default
     `/media/shared/countdown-beep.wav`. Set to `null` to disable it. Use a short
     single beep; it is played once for each of **3, 2, 1**.
-  - `reviewCorrectSound` and `reviewWrongSound`: independent local WAV paths for
+  - `reviewCorrectSound` and `reviewWrongSound`: independent local WAV or MP3 paths for
     correct and wrong answers during TV review and buzzer rulings. The configured
-    files are `/media/shared/points-won.wav` and `/media/shared/points-lost.wav`.
+    files are `/media/shared/point-win.mp3` and `/media/shared/point-lost.mp3`.
     Either can be set to `null` to disable it. They remain enabled by default
     even if `countdownSound` is `null`.
   - `audioCueSound`: optional local WAV, MP3, OGG or M4A path played once on the
@@ -413,7 +413,7 @@ sharing the QR code.
   only one active TV display to avoid duplicate audio. Media clues may still
   require their own playback/audio unlock button. Review sounds use the same TV
   enable button, even if countdown sound is disabled. The bundled beep placeholder
-  is pitched differently for correct and wrong results; custom WAVs play at their
+  is pitched differently for correct and wrong results; custom WAVs and MP3s play at their
   original speed. A late or reconnected display skips stale effects.
 
 ### Optional fast approval for typed answers
@@ -580,11 +580,12 @@ than reusing IDs across quizzes.
 The editor offers **Buzzer**, **Typed**, and **Type + buzz**. For Type + buzz,
 set the smaller typed-answer points, the buzzer points, the initial typing
 window, and optionally the buzzer countdown. A configurable rules screen appears
-before the game-start or next-round countdown. Players can buzz as soon as they submit a typed answer; players
-who have not submitted can buzz after the initial window. Typing stays open until
+before the game-start or next-round countdown. Buzzing opens for everyone when
+the initial typing window ends. Submitting early does not shorten or restart
+the countdown. Typing stays open until
 the first buzz or the buzzer countdown expires. The first buzz freezes the typed
-roster; after a wrong ruling all other eligible players can buzz, even if the
-initial window has not ended. A correct buzz wins the current buzzer points and a wrong buzz loses half,
+roster; after a wrong ruling all other eligible players can buzz.
+A correct buzz wins the current buzzer points and a wrong buzz loses half,
 rounded up to a whole point. After the buzzer round and any finishing media, the host reviews the
 typed answers using the usual fast approval or TV review.
 
@@ -595,8 +596,8 @@ requires no host action. Other players' typed answers remain eligible for
 points, including those of players who buzzed incorrectly.
 
 Buzzer points can be fixed or decay over time. In Type + buzz, decay
-starts when the initial typing window ends, or at the first buzz if it happens
-earlier; the clock pauses while a player answers and during the result.
+starts when the initial typing window ends; the clock pauses while a player
+answers and during the result.
 
 In quiz JSON, use `"mode": "type-and-buzz"`, `"fixedPoints"` for the typed
 reward, `"buzzPoints"` for a fixed buzzer reward, and `"typingSeconds"` for

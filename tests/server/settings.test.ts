@@ -55,7 +55,7 @@ function withoutPointDefaults(settings: typeof defaults & { title: string }) {
   return rest;
 }
 
-test('review sounds validate local WAV paths independently and are global-server-only', () => {
+test('review sounds validate local WAV and MP3 paths independently and are global-server-only', () => {
   const defaultSound = '/media/shared/countdown-beep.wav';
   const directory = mkdtempSync(path.join(tmpdir(), 'quiz-review-sound-settings-'));
   const file = path.join(directory, 'settings.json');
@@ -67,7 +67,8 @@ test('review sounds validate local WAV paths independently and are global-server
     for (const key of ['reviewCorrectSound', 'reviewWrongSound'] as const) {
       const other = key === 'reviewCorrectSound' ? 'reviewWrongSound' : 'reviewCorrectSound';
       assert.equal(serverSettingsSchema.parse({})[key], defaultSound);
-      for (const value of [null, defaultSound, '/media/custom/my-sound_2.WAV', '/media/beep.wav']) {
+      for (const value of [null, defaultSound, '/media/custom/my-sound_2.WAV', '/media/beep.wav',
+        '/media/shared/point-win.mp3', '/media/shared/point-lost.MP3']) {
         const input = { [key]: value, countdownSound: null };
         const parsed = serverSettingsSchema.parse(input);
         assert.equal(parsed[key], value);
@@ -79,7 +80,7 @@ test('review sounds validate local WAV paths independently and are global-server
         assert.equal(loaded[other], defaultSound);
         assert.equal(loaded.countdownSound, null);
       }
-      for (const value of ['', '/media/shared/beep.mp3', '/media/shared/beep.wav.mp3',
+      for (const value of ['', '/media/shared/beep.mp4', '/media/shared/beep.mp3.txt',
         '/media/shared/beep.wav?x=1', '/media/shared/beep.wav#fragment', '/media/../secret.wav',
         '/media/shared/../../secret.wav', '/media/%2e%2e/secret.wav', '/media/shared\\beep.wav',
         '/private/beep.wav', 'media/beep.wav', 'https://example.com/media/beep.wav',

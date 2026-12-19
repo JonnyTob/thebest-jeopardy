@@ -106,9 +106,11 @@ test('a correct buzz reveals every tile immediately and undo restores the frozen
 });
 
 test('type + buzz goes directly to typed review with the full picture', () => {
-  const { game, player, send, advance } = setup({ ...image, mode: 'type-and-buzz', typingSeconds: 10, fixedPoints: 100, buzzPoints: 500 });
+  const { game, player, send, advance } = setup({ ...image, mode: 'type-and-buzz', typingSeconds: 2, fixedPoints: 100, buzzPoints: 500 });
   advance(START_COUNTDOWN_MS); game.tick();
   game.submitAnswer(player.id, game.snapshot().questionInstanceId!, 'Guess');
+  advance(2000);
+  assert.equal(game.snapshot().revealProgress, 0.2);
   game.buzz(player.id);
   send({ type: 'judge', correct: true });
   assert.equal(game.snapshot().revealProgress, 1);

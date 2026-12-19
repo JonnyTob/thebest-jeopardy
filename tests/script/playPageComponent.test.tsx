@@ -95,7 +95,12 @@ test('type + buzz keeps typing open until the first buzz and enables buzzing aft
   try {
     assert.equal(view.root.findByProps({ className: 'buzz-button' }).props.disabled, true);
     assert.equal(view.root.findAllByProps({ autoComplete: 'off' }).length, 1);
-    await act(async () => { view.update(wrapped(makeSession({ ...combined, mySubmitted: true }))); });
+    const submitted = { ...combined, mySubmitted: true };
+    await act(async () => { view.update(wrapped(makeSession({ ...submitted, clueElapsedMs: 9999 }))); });
+    assert.equal(view.root.findByProps({ className: 'buzz-button' }).props.disabled, true);
+    assert.ok(view.root.findAllByType('p').some(p => p.children.join('') === 'Buzzing opens in 1s.'));
+    await act(async () => { view.update(wrapped(makeSession({ ...submitted, clueElapsedMs: 10000 }))); });
+    assert.ok(view.root.findAllByType('h2').some(heading => heading.children.join('') === 'Buzz open'));
     assert.equal(view.root.findByProps({ className: 'buzz-button' }).props.disabled, false);
     await act(async () => { view.update(wrapped(makeSession({ ...combined, clueElapsedMs: 10000 }))); });
     assert.equal(view.root.findByProps({ className: 'buzz-button' }).props.disabled, false);

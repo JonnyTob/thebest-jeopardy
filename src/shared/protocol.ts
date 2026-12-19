@@ -165,9 +165,9 @@ export const serverSettingsSchema = z.object({
   typeBuzzAnnouncementSeconds: z.number().int().min(1).max(60).default(3),
   countdownSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Countdown sound must be a WAV file')
     .nullable().default('/media/shared/countdown-beep.wav'),
-  reviewCorrectSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Review correct sound must be a WAV file')
+  reviewCorrectSound: localMedia.refine((value) => /\.(wav|mp3)$/i.test(value), 'Review correct sound must be a WAV or MP3 file')
     .nullable().default('/media/shared/countdown-beep.wav'),
-  reviewWrongSound: localMedia.refine((value) => /\.wav$/i.test(value), 'Review wrong sound must be a WAV file')
+  reviewWrongSound: localMedia.refine((value) => /\.(wav|mp3)$/i.test(value), 'Review wrong sound must be a WAV or MP3 file')
     .nullable().default('/media/shared/countdown-beep.wav'),
   audioCueSound: localMedia.refine((value) => /\.(wav|mp3|ogg|m4a)$/i.test(value), 'Audio cue sound must be a WAV, MP3, OGG or M4A file')
     .nullable().default('/media/shared/beep.mp3'),

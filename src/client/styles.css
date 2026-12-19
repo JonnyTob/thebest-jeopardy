@@ -60,8 +60,9 @@ code { color: var(--gold); overflow-wrap: anywhere; }
 .brand-mark { display: grid; place-items: center; font-size: 1.35rem; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 11px 11px 11px 2px; }
 .typed-answer { display: grid; gap: 12px; }
 .typed-answers-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.host-submissions { display: grid; gap: 8px; padding-left: 24px; }
-.host-submissions li { overflow-wrap: anywhere; padding: 6px 0; }
+.host-submissions { display: grid; padding-left: 24px; }
+.host-submissions li { overflow-wrap: anywhere; padding: 10px 0; }
+.host-submissions li + li { border-top: 1px solid rgb(255 255 255 / 20%); }
 .submission-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .submission-player { grid-column: 1; grid-row: 1; min-width: 0; }
 .submission-text { grid-column: 1; grid-row: 2; min-width: 0; }
@@ -121,7 +122,7 @@ code { color: var(--gold); overflow-wrap: anywhere; }
 .lobby-controls button { margin-top: 20px; }
 .admin-game-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr); gap: 22px; }
 .admin-question { display: flex; flex-direction: column; gap: 16px; }
-.admin-question h2 { font-size: 1.4rem; }
+.admin-question h2 { font-size: 1.4rem; text-align: center; }
 .admin-media { height: 215px; border-radius: 12px; overflow: hidden; background: #11191a; }
 .admin-media .text-clue { font-size: 1.4rem; padding: 20px; }
 .private-answer { display: grid; gap: 8px; padding: 16px 18px; border: 1px dashed #638b83; border-radius: 10px; background: #37504d22; }
