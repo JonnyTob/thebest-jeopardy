@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { setMaxListeners } from 'node:events';
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
@@ -6,6 +7,8 @@ import { parseArgs } from 'node:util';
 import { io, type Socket } from 'socket.io-client';
 import { avatars, type ClientEvents, type ServerEvents, type Snapshot } from '../src/shared/protocol.js';
 import { createPlayerSimulator } from './simulatedPlayers.js';
+import type { HostMode } from './simulationConfig.js';
+import { runRehearsal } from './runRehearsal.js';
 
 const names = ['Alex', 'Sam', 'Charlie', 'Morgan', 'Robin', 'Jo', 'Taylor', 'Max', 'Sky', 'Jamie', 'Casey', 'Quinn'];
 export interface PlayerOptions {
@@ -14,12 +17,16 @@ export interface PlayerOptions {
 }
 type PlayerSocket = Socket<ServerEvents, ClientEvents>;
 
-export function parseSimulationOptions(args: string[]): PlayerOptions & { help: boolean } {
+export function parseSimulationOptions(args: string[]): PlayerOptions & { help: boolean; mode?: HostMode; seed?: number; review?: string } {
   const { values } = parseArgs({
     args,
     options: {
       count: { type: 'string', default: '12' },
       url: { type: 'string', default: 'http://localhost:3000' },
+      'auto-host': { type: 'boolean' },
+      'auto-review': { type: 'boolean' },
+      review: { type: 'string' },
+      seed: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -32,13 +39,22 @@ export function parseSimulationOptions(args: string[]): PlayerOptions & { help: 
     url.pathname !== '/' || url.search || url.hash) {
     throw new Error('--url must be a server origin, such as http://localhost:3000 (without /play).');
   }
-  return { count, url: url.origin, help: values.help };
+  const base = { count, url: url.origin, help: values.help };
+  if (values['auto-host'] && values['auto-review']) throw new Error('Choose either --auto-host or --auto-review.');
+  if (!values['auto-host'] && !values['auto-review']) {
+    if (values.review !== undefined || values.seed !== undefined) throw new Error('--review and --seed require automation.');
+    return base;
+  }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error('Automation requires a loopback server.');
+  const seed = values.seed === undefined ? randomInt(2 ** 32) : Number(values.seed);
+  if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32 || values.seed === '') throw new Error('Use a 32-bit unsigned integer for --seed.');
+  return { ...base, mode: values['auto-host'] ? 'automatic' : 'review', seed, review: values.review };
 }
 
 export async function joinSimulatedPlayers(
   options: PlayerOptions,
   attach?: (socket: PlayerSocket) => void,
-  scheduling: { random?: () => number; signal?: AbortSignal } = {},
+  scheduling: { random?: () => number; signal?: AbortSignal; onJoin?: (id: string) => void } = {},
 ): Promise<PlayerSocket[]> {
   const sockets: PlayerSocket[] = [];
   const controller = new AbortController();
@@ -99,6 +115,8 @@ export async function joinSimulatedPlayers(
     const firstLimit = nameLimit(await connect(first));
     const random = scheduling.random ?? Math.random;
     const windowMs = options.count * 500;
+    // Each staggered join waits on the same cancellation signal.
+    setMaxListeners(options.count + 2, controller.signal);
     await Promise.all(Array.from({ length: options.count }, async (_, index) => {
       const delayMs = Math.floor(random() * (windowMs + 1));
       await wait(delayMs, undefined, { signal: controller.signal });
@@ -120,6 +138,7 @@ export async function joinSimulatedPlayers(
         });
         controller.signal.throwIfAborted();
         if (result.ok) {
+          scheduling.onJoin?.(result.data.playerId);
           socket.auth = { role: 'player', token: result.data.token };
           joined = true;
           break;
@@ -146,12 +165,16 @@ export async function joinSimulatedPlayers(
 async function main() {
   const options = parseSimulationOptions(process.argv.slice(2));
   if (options.help) {
-    console.log('Usage: npm run simulate-players -- [--count 12] [--url http://localhost:3000]');
+    console.log('Usage: npm run simulate-players -- [--count 12] [--url http://localhost:3000] [--auto-host | --auto-review] [--review fast|mixed|individual] [--seed N]');
     console.log('Joins simulated players who buzz and submit placeholder answers.');
     console.log('Players join at random times within count x 0.5 seconds.');
-    console.log('The host still starts and judges the game.');
+    console.log('Manual by default. Automation requires an empty local test lobby and HOST_PASSCODE if enabled.');
+    console.log('--auto-review judges only; --auto-host runs the entire quiz.');
     console.log('Ctrl+C disconnects players, but their entries and scores remain.');
     return;
+  }
+  if (options.mode && options.seed !== undefined) {
+    return runRehearsal({ ...options, mode: options.mode, seed: options.seed }, joinSimulatedPlayers);
   }
   console.log(`Joining ${options.count} simulated players at ${options.url} over up to ${options.count * 0.5} seconds...`);
   const controller = new AbortController();
@@ -203,7 +226,7 @@ async function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   void main().catch((error: unknown) => {
-    console.error(`Unable to start simulated players: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(`Simulation failed: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   });
 }

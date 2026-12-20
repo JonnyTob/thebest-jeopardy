@@ -17,8 +17,8 @@
     "podiumWinnerFanfare": "/media/shared/fanfare-winner.mp3",
     "podiumIntroSeconds": 2,
     "podiumFanfareGapSeconds": 0.5,
-    "podiumMusicDelaySeconds": 1,
-    "podiumLeaderboardDelaySeconds": 1,
+    "podiumMusicDelaySeconds": 0.3,
+    "podiumLeaderboardDelaySeconds": 0.3,
     "podiumMusicVolume": 0.8,
     "podiumFanfareVolume": 1.0
   },

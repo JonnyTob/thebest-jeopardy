@@ -811,6 +811,55 @@ until removed by the host or the server restarts. Use `--url http://localhost:30
 to target another server origin. This command changes the active game, so use a
 test session.
 
+### Automatic quiz rehearsal
+
+Run from the repository root against a **separate, empty local test server**. Select
+the quiz, leave it on Welcome without published Wi-Fi, then open `/display` and
+enable TV sounds if you want to watch and listen. If admin authentication is on,
+set `HOST_PASSCODE` in the simulator's environment to match the server.
+
+```sh
+npm run simulate-players -- --count 12 --auto-host
+npm run simulate-players -- --count 80 --auto-host --review mixed --seed 12345
+npm run simulate-players -- --count 8 --auto-review --review individual
+```
+
+Choose one command per fresh game. Without either flag, judging remains manual.
+`--auto-host` joins the players, shows the lobby, starts play, judges buzzes and
+typed responses, starts review, reveals and advances where required, then waits
+for the server's podium timeline and leaderboard hold. Server timers run at real
+speed, including media and result holds. A stalled phase (including unknown
+media duration requiring a skip) fails the test instead of silently skipping it.
+
+`--auto-review` handles rulings only. Wait for the players to join, then use the
+admin center for startup, **Start answer review**, reveal and progression. Wait
+for private approvals before starting review. Human-controlled waits have no
+timeout. The engine automatically advances after the last review or a successful
+buzzer-only question in both modes.
+
+Use `--review fast` to privately judge all submissions, `--review individual` to
+judge each on TV, or `--review mixed` (default) to privately judge about 85%,
+leaving at most five individual answers. Missing answers and excluded winners
+never receive simulated rulings. The server still controls points and penalties.
+
+[simulation.json](simulation.json) controls probabilities, delays and stall timeout
+for automated runs. `--seed` repeats the random decision streams, not exact socket
+timings, player names or race winners. Correct attempts use the official answer
+when available and short enough; otherwise a short stand-in is used. Incorrect
+attempts use placeholders. Rulings follow the simulation plan, not text matching.
+
+Automation accepts loopback URLs only. It stops on unexpected players, disconnects,
+Ctrl+C or another host taking control (in review-only mode, manual rulings or a
+restart/removal). It never resets the game. Player entries and scores remain
+after disconnect; reset the test session yourself before running again.
+
+Automated runs print a summary and save a timestamped JSON report in [output](output)
+with the seed, settings, questions opened, review counts, host acknowledgement
+latency and final scores on completion. Exit code 0 means the rehearsal completed;
+an interrupted or failed run exits nonzero. This tests real socket traffic and
+game transitions, not independent score recalculation, browser rendering or
+physical audio playback.
+
 ### Player snapshot load probe
 
 Run `node --import tsx script/benchmarkPlayerSnapshots.ts` to simulate 50, 100,

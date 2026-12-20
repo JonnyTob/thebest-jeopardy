@@ -1,0 +1,18 @@
+{
+  "reviewMode": "mixed",
+  "submissionProbability": 0.8,
+  "buzzProbability": 0.8,
+  "buzzCorrectProbability": 0.7,
+  "reviewCorrectProbability": 0.65,
+  "privateApprovalPercent": 85,
+  "maxIndividualReviews": 5,
+  "privateApprovalDelayMs": 100,
+  "welcomeSeconds": 5,
+  "lobbySeconds": 5,
+  "buzzRulingMinSeconds": 2,
+  "buzzRulingMaxSeconds": 5,
+  "individualReviewSeconds": 3,
+  "answerRevealSeconds": 3,
+  "leaderboardSeconds": 10,
+  "stallTimeoutSeconds": 60
+}

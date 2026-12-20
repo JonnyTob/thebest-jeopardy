@@ -212,6 +212,7 @@ export async function createApp(options: AppOptions) {
   }
 
   io.on('connection', (socket) => {
+    if (socket.data.host && socket.handshake.auth.simulation === true) void socket.join('simulation-hosts');
     if (socket.data.playerId) engine.setConnected(socket.data.playerId, true);
     socket.emit('player:identity', { playerId: socket.data.playerId ?? null });
     socket.emit('session:joinUrl', currentJoinUrl());
@@ -360,6 +361,7 @@ export async function createApp(options: AppOptions) {
             }
           }
         }
+        if (engine.revision !== previousRevision) socket.to('simulation-hosts').emit('host:activity', parsed.data.action.type);
         ack({ ok: true, data: undefined });
         broadcast();
       } catch (error) {

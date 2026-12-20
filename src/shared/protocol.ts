@@ -336,6 +336,7 @@ export interface ClientEvents {
   'host:selectJoinUrl': (url: string, ack: Ack) => void;
 }
 export interface ServerEvents {
+  'host:activity': (action: HostAction['type']) => void;
   'session:snapshot': (snapshot: Snapshot) => void;
   'player:identity': (identity: { playerId: string | null }) => void;
   'session:error': (message: string) => void;

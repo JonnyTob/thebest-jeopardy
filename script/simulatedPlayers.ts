@@ -29,6 +29,10 @@ export function createPlayerSimulator(options: {
   log?: (message: string) => void;
   error?: (message: string) => void;
   onFatal?: () => void;
+  submissionProbability?: number;
+  buzzProbability?: number;
+  answerFor?: (state: Snapshot, playerId: string, placeholder: string) => string;
+  onResult?: (action: 'submit' | 'buzz', rejection?: string) => void;
 } = {}) {
   const random = options.random ?? Math.random;
   const now = options.now ?? (() => performance.now());
@@ -47,21 +51,21 @@ export function createPlayerSimulator(options: {
     socket.on('session:snapshot', player.listener);
   }
 
-  function makePlan(state: Snapshot, index: number): Plan {
+  function makePlan(state: Snapshot, index: number, playerId: string): Plan {
     const question = state.question!;
     const duration = (question.timerSeconds ?? state.settings.questionTimerSeconds) * 1000;
     const typingWindow = question.mode === 'type-and-buzz' ? (question.typingSeconds ?? 0) * 1000 : 0;
-    const total = duration + typingWindow;
-    const willSubmit = question.mode !== 'buzzer' && (index === 0 || random() < 0.8);
-    const willBuzz = question.mode !== 'typed' && (index === 0 || random() < 0.8);
+    const participates = (chance?: number) => chance === undefined ? index === 0 || random() < 0.8 : random() < chance;
+    const willSubmit = question.mode !== 'buzzer' && participates(options.submissionProbability);
+    const willBuzz = question.mode !== 'typed' && participates(options.buzzProbability);
     const submitWindow = question.mode === 'type-and-buzz' ? typingWindow : duration;
     const submitAt = willSubmit ? Math.min(submitWindow * (0.15 + random() * 0.55), 12000) : null;
     const buzzAt = willBuzz ? question.mode === 'type-and-buzz'
-      ? submitAt !== null ? Math.min(submitAt + 1000 + random() * 3000, total * 0.9)
-        : typingWindow + duration * (0.15 + random() * 0.5)
+      ? typingWindow + duration * (0.05 + random() * 0.5)
       : Math.min(duration * (0.2 + random() * 0.6), 15000) : null;
     const answers = ['Simulated answer A', 'Simulated answer B', 'Simulated answer C', 'Not sure'];
-    const answer = answers[Math.floor(random() * answers.length)].slice(0, state.settings.maxAnswerLength).trim() || '?';
+    const placeholder = answers[Math.floor(random() * answers.length)].slice(0, state.settings.maxAnswerLength).trim() || '?';
+    const answer = willSubmit && options.answerFor ? options.answerFor(state, playerId, placeholder) : placeholder;
     return { instanceId: state.questionInstanceId!, submitAt, buzzAt, answer, submitted: state.mySubmitted };
   }
 
@@ -73,6 +77,7 @@ export function createPlayerSimulator(options: {
         ? await player.socket.timeout(5000).emitWithAck('player:submitAnswer', { questionInstanceId: plan.instanceId, answer: plan.answer })
         : await player.socket.timeout(5000).emitWithAck('player:buzz');
       if (stopped) return;
+      options.onResult?.(action, result.ok ? undefined : result.error);
       if (!result.ok) {
         error(`${name}: ${action} rejected: ${result.error}`);
         return;
@@ -100,9 +105,10 @@ export function createPlayerSimulator(options: {
       const state = player.snapshot;
       const identity = state?.players[0];
       if (!state?.question || !state.questionInstanceId || !identity || !player.socket.connected) continue;
-      if (player.plan?.instanceId !== state.questionInstanceId) player.plan = makePlan(state, player.index);
+      if (state.phase !== 'QUESTION_OPEN') continue;
+      if (player.plan?.instanceId !== state.questionInstanceId) player.plan = makePlan(state, player.index, identity.id);
       const plan = player.plan;
-      if (player.pending || now() < player.retryAt || state.phase !== 'QUESTION_OPEN' || state.paused || !state.clockRunning) continue;
+      if (player.pending || now() < player.retryAt || state.paused || !state.clockRunning) continue;
       const elapsed = state.clueElapsedMs + Math.max(0, now() - player.receivedAt);
       const deadline = ((state.question.timerSeconds ?? state.settings.questionTimerSeconds)
         + (state.question.mode === 'type-and-buzz' ? state.question.typingSeconds ?? 0 : 0)) * 1000;
@@ -113,7 +119,7 @@ export function createPlayerSimulator(options: {
       if (plan.submitAt !== null && !plan.submitted && !state.mySubmitted && !state.submissionsClosed && elapsed >= plan.submitAt) {
         void act(player, plan, 'submit', elapsed, identity.name);
       } else if (plan.buzzAt !== null && elapsed >= plan.buzzAt && !lockedOut
-        && (state.question.mode !== 'type-and-buzz' || state.submissionsClosed || plan.submitted || state.mySubmitted
+        && (state.question.mode !== 'type-and-buzz' || state.submissionsClosed
           || elapsed >= (state.question.typingSeconds ?? 0) * 1000)) {
         void act(player, plan, 'buzz', elapsed, identity.name);
       }
