@@ -76,6 +76,8 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
   // The server reserves the cue file's duration, but browsers can take longer
   // to start it. Compensate for that extra local delay before seeking the clue.
   const cuePositionOffset = useRef(0);
+  const cueLogicalElapsed = useRef(0);
+  const cueStartPosition = useRef(0);
 
   function enableVisualizer() {
     if (question.type !== 'audio' || question.visualizer?.enabled === false || !mediaRef.current) return;
@@ -123,12 +125,13 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
           cuePending.current = false;
           cuePlayed.current = true;
           if (currentState.current.displayClockRunning) {
-            // The server holds media time at its start while the cue plays.
-            // Explicitly reset here so a delayed render cannot skip its opening.
+            // Keep cue time outside the media clock. This is deliberately local:
+            // quiz timing and scoring continue on the server while audio pauses.
             const playback = question.playback;
             const start = playback?.startSeconds ?? 0;
-            cuePositionOffset.current = Math.max(0, currentState.current.mediaPositionSeconds - start);
-            if (mediaRef.current && lastLoopIndex.current <= 0) mediaRef.current.currentTime = start;
+            cuePositionOffset.current = Math.max(cuePositionOffset.current,
+              currentState.current.mediaPositionSeconds - start - cueLogicalElapsed.current);
+            if (mediaRef.current) mediaRef.current.currentTime = cueStartPosition.current;
             playMedia();
           }
         };
@@ -149,6 +152,7 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
     const playback = question.playback;
     const looping = question.type === 'audio' && !!playback?.loop;
     const duration = state.mediaDurationSeconds ?? (preview ? previewDuration : null);
+    if (state.mediaVersion !== lastMediaVersion.current) cuePositionOffset.current = 0;
     if (looping && (!duration || duration <= (playback?.startSeconds ?? 0))) {
       media.pause();
       setError('Unable to synchronize looping audio: the media duration is unavailable.');
@@ -157,14 +161,13 @@ function Playback({ state, question, preview }: { state: Snapshot; question: Pub
     const playbackElapsed = Math.max(0, state.mediaPositionSeconds - (playback?.startSeconds ?? 0) - cuePositionOffset.current);
     const segment = looping && playback && duration ? audioLoopSegment(playback, playbackElapsed, duration,
       state.mediaFinishRemainingMs === 0 || (!state.displayClockRunning && state.phase !== 'QUESTION_OPEN')) : null;
-    // The cue announces the clue once. Repeating it for every loop would both
-    // interrupt the audio and make subsequent loops shorter than configured.
-    const cueSegment = String(state.mediaVersion);
+    const cueSegment = `${state.mediaVersion}:${segment?.index ?? 0}`;
     if (cueSegment !== lastCueSegment.current) {
       cueRef.current?.pause();
       cuePlayed.current = false;
       cuePending.current = false;
-      cuePositionOffset.current = 0;
+      cueLogicalElapsed.current = playbackElapsed;
+      cueStartPosition.current = segment?.position ?? (playback?.startSeconds ?? 0);
       if (question.type === 'audio' && state.serverSettings.audioCueSound) media.pause();
       lastCueSegment.current = cueSegment;
     }

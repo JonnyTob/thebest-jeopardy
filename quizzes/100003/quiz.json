@@ -109,6 +109,27 @@
       "enabled": true
     },
     {
+      "id": "9541476c-6f25-4b27-ac28-b4f361dd14d2",
+      "type": "image",
+      "question": "Hva er dette",
+      "mode": "buzzer",
+      "pointDecay": {
+        "startPoints": 500,
+        "minimumPoints": 100,
+        "dropPoints": 40,
+        "dropEverySeconds": 4,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 50,
+      "media": "media/popcorn-c65a.png",
+      "answer": "Popcorn",
+      "reveal": {
+        "effect": "tiles",
+        "durationSeconds": 50,
+        "seed": 333
+      }
+    },
+    {
       "id": "d7d8ae8e-d7cc-4a81-a83b-472e2906e019",
       "type": "image",
       "question": "Hvilket land",
@@ -146,26 +167,6 @@
       "answer": "Battle Bus"
     },
     {
-      "id": "9541476c-6f25-4b27-ac28-b4f361dd14d2",
-      "type": "image",
-      "question": "Hva er dette",
-      "mode": "buzzer",
-      "pointDecay": {
-        "startPoints": 500,
-        "minimumPoints": 100,
-        "dropPoints": 25,
-        "dropEverySeconds": 4,
-        "pointDecayDelaySeconds": 3
-      },
-      "timerSeconds": 50,
-      "media": "media/popcorn-c65a.png",
-      "answer": "Popcorn",
-      "reveal": {
-        "effect": "tiles",
-        "durationSeconds": 50
-      }
-    },
-    {
       "id": "ea04e689-4d9b-4265-8456-14c95e981262",
       "type": "audio",
       "question": "Navn på artist",
@@ -180,6 +181,29 @@
       },
       "media": "media/faded-c62f.mp3",
       "answer": "Alan Walker"
+    },
+    {
+      "id": "0f6118d6-4d00-4c8b-b795-cf55ed4a23ac",
+      "type": "image",
+      "question": "Hva er dette",
+      "mode": "buzzer",
+      "pointDecay": {
+        "startPoints": 300,
+        "minimumPoints": 20,
+        "dropPoints": 30,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 50,
+      "media": "media/Julekule-1c21.png",
+      "answer": "Julekule",
+      "reveal": {
+        "effect": "tiles",
+        "durationSeconds": 55,
+        "columns": 7,
+        "rows": 5,
+        "seed": 376
+      }
     },
     {
       "id": "ae9762b2-4171-4977-b22e-478f9427dab4",
@@ -197,6 +221,80 @@
       "timerSeconds": 20,
       "media": "media/mercedes-clue.svg",
       "answer": "Mercedes"
+    },
+    {
+      "id": "ffe73a4c-a116-4691-a05e-fb49abe46a8f",
+      "type": "audio",
+      "question": "Oppvokst hvilken øy?",
+      "mode": "type-and-buzz",
+      "fixedPoints": 200,
+      "buzzPoints": 400,
+      "typingSeconds": 4,
+      "timerSeconds": 25,
+      "media": "media/Ruben-5df7.mp3",
+      "answer": "Bjarkøy"
+    },
+    {
+      "id": "f6840f43-1158-4eff-9b8d-7cc2bf8bb67f",
+      "type": "image",
+      "question": "Hvor?",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 400,
+        "minimumPoints": 150,
+        "dropPoints": 25,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 20,
+      "media": "media/Henningsv-r-a1b9.png",
+      "answer": "Henningsvær"
+    },
+    {
+      "id": "3abbcee4-17e4-4f3b-b2c9-f760ebaf3bef",
+      "type": "audio",
+      "question": "Hvilken serie",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 400,
+        "minimumPoints": 100,
+        "dropPoints": 30,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 2
+      },
+      "timerSeconds": 25,
+      "media": "media/Stranger-Things-9fdc.mp3",
+      "answer": "Stranger Things"
+    },
+    {
+      "id": "51edc92d-bca5-4c42-81f1-85f066e44379",
+      "type": "audio",
+      "question": "Hvilken artist",
+      "mode": "typed",
+      "pointMode": "decay",
+      "pointDecay": {
+        "startPoints": 350,
+        "minimumPoints": 100,
+        "dropPoints": 25,
+        "dropEverySeconds": 3,
+        "pointDecayDelaySeconds": 3
+      },
+      "timerSeconds": 40,
+      "media": "media/Rammsten-b54f.mp3",
+      "answer": "Rammstein",
+      "visualizer": {
+        "enabled": true,
+        "style": "spectrum"
+      },
+      "playback": {
+        "startSeconds": 4,
+        "durationSeconds": 2,
+        "loop": {
+          "increaseSeconds": 1.5
+        }
+      }
     }
   ]
 }

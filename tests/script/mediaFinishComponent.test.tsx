@@ -229,7 +229,7 @@ test('looping audio seeks to the synchronized start and stops at the current loo
   }
 });
 
-test('an audio cue plays before the clue without shortening a delayed start', async () => {
+test('an audio cue plays before the clue and every loop without shortening playback', async () => {
   const previousFrame = globalThis.requestAnimationFrame;
   const previousCancel = globalThis.cancelAnimationFrame;
   Object.assign(globalThis, { requestAnimationFrame: () => 1, cancelAnimationFrame: () => {} });
@@ -259,8 +259,11 @@ test('an audio cue plays before the clue without shortening a delayed start', as
     clue.currentTime = 14;
     await act(async () => { view.update(createElement(Media, { state: { ...state, mediaPositionSeconds: 16.2 } })); });
     assert.equal(clue.currentTime, 15.2);
-    await act(async () => { view.update(createElement(Media, { state: { ...state, mediaPositionSeconds: 23 } })); });
-    assert.equal(cue.plays, 1);
+    await act(async () => { view.update(createElement(Media, { state: { ...state, mediaPositionSeconds: 24 } })); });
+    assert.equal(cue.plays, 2);
+    await act(async () => { cue.onended?.(); });
+    assert.equal(clue.currentTime, 15);
+    assert.equal(clue.plays, 2);
   } finally {
     if (view) await act(async () => { view.unmount(); });
     Object.assign(globalThis, { requestAnimationFrame: previousFrame, cancelAnimationFrame: previousCancel });
